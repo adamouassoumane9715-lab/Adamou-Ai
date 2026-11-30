@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ADAMOU AI</title>
+<style>
+body{font-family:Arial;background:#101827;color:white;text-align:center;padding:20px}
+.card{background:#1e293b;padding:20px;margin:15px 0;border-radius:15px}
+h1{color:#38bdf8}
+input,button{padding:12px;margin:7px;border-radius:8px;border:0}
+button{background:#0284c7;color:white;font-weight:bold}
+</style>
+</head>
+<body>
+<h1>ADAMOU AI</h1>
+<p>Assistant d'analyse sportive</p>
+<div class="card">
+<h2>CLASH AIR</h2>
+<p>Entre les multiplicateurs observés :</p>
+<input id="mult" type="number" step="0.01" placeholder="Exemple : 1.50">
+<button onclick="ajouter()">Ajouter</button>
+<p id="resultat">Aucune donnée enregistrée.</p>
+</div>
+<div class="card">
+<h2>ANALYSE SPORTIVE</h2>
+<p>Un outil pour organiser tes observations de matchs.</p>
+<input id="match" placeholder="Nom des équipes">
+<button onclick="sport()">Enregistrer le match</button>
+<p id="sportresultat"></p>
+</div>
+<script>
+let valeurs=[];
+function ajouter(){
+let n=Number(document.getElementById('mult').value);
+if(n<=0||!Number.isFinite(n)){alert("Entre un multiplicateur valide");return;}
+valeurs.push(n);
+document.getElementById('resultat').innerText=
+"Observations : "+valeurs.join(" | ")+
+" — Moyenne : "+(valeurs.reduce((a,b)=>a+b,0)/valeurs.length).toFixed(2);
+}
+function sport(){
+let m=document.getElementById('match').value.trim();
+if(!m)return;
+document.getElementById('sportresultat').innerText="Match enregistré : "+m;
+}
+</script>
+</body>
+</html>
