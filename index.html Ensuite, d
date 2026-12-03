@@ -1,49 +1,170 @@
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ADAMOU AI</title>
 <style>
-body{font-family:Arial;background:#101827;color:white;text-align:center;padding:20px}
-.card{background:#1e293b;padding:20px;margin:15px 0;border-radius:15px}
-h1{color:#38bdf8}
-input,button{padding:12px;margin:7px;border-radius:8px;border:0}
-button{background:#0284c7;color:white;font-weight:bold}
+*{box-sizing:border-box}
+body{margin:0;background:#0b1120;color:#f1f5f9;font-family:Arial,sans-serif}
+header{padding:25px 18px;background:#111c32;border-bottom:1px solid #263750}
+h1{color:#38bdf8;margin:0;font-size:27px}
+header p{color:#94a3b8}
+main{padding:16px;max-width:700px;margin:auto}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+nav button{flex:1}
+button{background:#0284c7;color:white;border:0;padding:12px;border-radius:9px;font-weight:bold;cursor:pointer}
+button:active{opacity:.8}
+.card{background:#17243a;padding:18px;margin:15px 0;border-radius:14px;border:1px solid #263750}
+h2{color:#38bdf8;font-size:19px}
+input{width:100%;padding:13px;margin:7px 0;border-radius:8px;border:1px solid #334155;background:#0b1120;color:white}
+.result{color:#4ade80;line-height:1.7;overflow-wrap:anywhere}
+.small{color:#94a3b8;font-size:13px}
+.stat{font-size:25px;font-weight:bold;color:#38bdf8}
+footer{text-align:center;padding:25px;color:#64748b}
+.hidden{display:none}
 </style>
 </head>
 <body>
+<header>
 <h1>ADAMOU AI</h1>
-<p>Assistant d'analyse sportive</p>
+<p>Plateforme intelligente d'analyse sportive</p>
+</header>
+
+<main>
+<nav>
+<button onclick="show('home')">Accueil</button>
+<button onclick="show('crash')">Clash Air</button>
+<button onclick="show('football')">Football</button>
+</nav>
+
+<section id="home">
 <div class="card">
-<h2>CLASH AIR</h2>
-<p>Entre les multiplicateurs observés :</p>
-<input id="mult" type="number" step="0.01" placeholder="Exemple : 1.50">
-<button onclick="ajouter()">Ajouter</button>
-<p id="resultat">Aucune donnée enregistrée.</p>
+<h2>Bienvenue sur ADAMOU AI</h2>
+<p>Ton assistant d'analyse et de statistiques.</p>
+<p class="result">Système opérationnel</p>
 </div>
 <div class="card">
-<h2>ANALYSE SPORTIVE</h2>
-<p>Un outil pour organiser tes observations de matchs.</p>
-<input id="match" placeholder="Nom des équipes">
-<button onclick="sport()">Enregistrer le match</button>
-<p id="sportresultat"></p>
+<h2>Nos modules</h2>
+<p>✈️ Analyse statistique Clash Air</p>
+<p>⚽ Analyse des probabilités football</p>
+<p>📊 Historique des observations</p>
+<p class="small">Les analyses ne garantissent aucun résultat.</p>
 </div>
+</section>
+
+<section id="crash" class="hidden">
+<div class="card">
+<h2>✈️ CLASH AIR</h2>
+<p>Entre les multiplicateurs observés.</p>
+<input id="mult" type="number" step="0.01" min="1" placeholder="Exemple : 1.50">
+<button onclick="addCrash()">Enregistrer</button>
+<div id="crashStats" class="result"></div>
+<h3>Historique</h3>
+<div id="history" class="small"></div>
+<button onclick="clearCrash()">Effacer l'historique</button>
+</div>
+</section>
+
+<section id="football" class="hidden">
+<div class="card">
+<h2>⚽ ANALYSE FOOTBALL</h2>
+<input id="team1" placeholder="Équipe à domicile">
+<input id="team2" placeholder="Équipe extérieure">
+<p class="small">Entre les cotes décimales 1-N-2.</p>
+<input id="odd1" type="number" step="0.01" placeholder="Cote victoire domicile">
+<input id="oddX" type="number" step="0.01" placeholder="Cote match nul">
+<input id="odd2" type="number" step="0.01" placeholder="Cote victoire extérieure">
+<button onclick="analyze()">Analyser</button>
+<div id="footballResult" class="result"></div>
+</div>
+</section>
+</main>
+
+<footer>ADAMOU AI © 2026</footer>
+
 <script>
-let valeurs=[];
-function ajouter(){
-let n=Number(document.getElementById('mult').value);
-if(n<=0||!Number.isFinite(n)){alert("Entre un multiplicateur valide");return;}
-valeurs.push(n);
-document.getElementById('resultat').innerText=
-"Observations : "+valeurs.join(" | ")+
-" — Moyenne : "+(valeurs.reduce((a,b)=>a+b,0)/valeurs.length).toFixed(2);
+function show(id){
+document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));
+document.getElementById(id).classList.remove('hidden');
+if(id==='crash') updateCrash();
 }
-function sport(){
-let m=document.getElementById('match').value.trim();
-if(!m)return;
-document.getElementById('sportresultat').innerText="Match enregistré : "+m;
+
+let crashes=JSON.parse(localStorage.getItem('adamou_crashes')||'[]');
+
+function addCrash(){
+let n=parseFloat(document.getElementById('mult').value);
+if(!Number.isFinite(n)||n<1){
+alert('Entre un multiplicateur valide supérieur ou égal à 1.');
+return;
 }
+crashes.push(n);
+localStorage.setItem('adamou_crashes',JSON.stringify(crashes));
+document.getElementById('mult').value='';
+updateCrash();
+}
+
+function updateCrash(){
+let stats=document.getElementById('crashStats');
+let history=document.getElementById('history');
+if(!crashes.length){
+stats.innerHTML='Aucune observation enregistrée.';
+history.innerHTML='';
+return;
+}
+let avg=crashes.reduce((a,b)=>a+b,0)/crashes.length;
+let sorted=[...crashes].sort((a,b)=>a-b);
+let median=sorted.length%2?
+sorted[Math.floor(sorted.length/2)]:
+(sorted[sorted.length/2-1]+sorted[sorted.length/2])/2;
+stats.innerHTML=
+'Nombre : '+crashes.length+
+'<br>Moyenne : '+avg.toFixed(2)+'x'+
+'<br>Médiane : '+median.toFixed(2)+'x'+
+'<br>Maximum observé : '+Math.max(...crashes).toFixed(2)+'x';
+history.textContent=crashes.map(x=>x.toFixed(2)+'x').join(' | ');
+}
+
+function clearCrash(){
+if(confirm('Effacer toutes les observations ?')){
+crashes=[];
+localStorage.removeItem('adamou_crashes');
+updateCrash();
+}
+}
+
+function analyze(){
+let a=document.getElementById('team1').value.trim();
+let b=document.getElementById('team2').value.trim();
+let o1=parseFloat(document.getElementById('odd1').value);
+let ox=parseFloat(document.getElementById('oddX').value);
+let o2=parseFloat(document.getElementById('odd2').value);
+let out=document.getElementById('footballResult');
+
+if(!a||!b||![o1,ox,o2].every(x=>Number.isFinite(x)&&x>1)){
+out.innerHTML='Remplis les équipes et entre trois cotes valides supérieures à 1.';
+return;
+}
+let p1=100/o1,px=100/ox,p2=100/o2;
+let total=p1+px+p2;
+out.innerHTML=
+'<br>Match : '+escapeHTML(a)+' - '+escapeHTML(b)+
+'<br>'+escapeHTML(a)+' : '+(p1/total*100).toFixed(1)+' %'+
+'<br>Match nul : '+(px/total*100).toFixed(1)+' %'+
+'<br>'+escapeHTML(b)+' : '+(p2/total*100).toFixed(1)+' %'+
+'<br><br>Probabilités calculées à partir des cotes, marge du bookmaker retirée.';
+}
+
+function escapeHTML(s){
+return s.replace(/[&<>"']/g,c=>({
+'&':'&amp;','<':'&lt;','>':'&gt;',
+'"':'&quot;',"'":'&#39;'
+}[c]));
+}
+
+updateCrash();
 </script>
 </body>
 </html>
+
