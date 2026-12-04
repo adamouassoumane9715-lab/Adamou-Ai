@@ -116,7 +116,15 @@ Aucune analyse enregistrée pour le moment.
 
 <h3>📈 Évolution des multiplicateurs</h3>
 <canvas id="crashChart" width="700" height="250"></canvas>
+<h3>🧠 TABLEAU DE BORD INTELLIGENT</h3>
 
+<div id="crashComparison" class="result">
+Comparaison des trois jeux en attente...
+</div>
+
+<button onclick="loadCrashComparison()">
+Comparer les trois jeux
+</button>
 <h3>Derniers résultats</h3>
 <div id="crashDashboardHistory"></div>
 
@@ -783,6 +791,74 @@ box.appendChild(warning);
 
 box.textContent="Erreur d'analyse : "+error.message;
 box.className="result error";
+
+}
+
+}
+  /* COMPARAISON INTELLIGENTE DES TROIS JEUX */
+
+async function loadCrashComparison(){
+
+const box=document.getElementById("crashComparison");
+
+box.textContent="Comparaison des trois jeux en cours...";
+
+const games=[
+{ id:"jetx", name:"JetX" },
+{ id:"aviator_1x", name:"Aviator 1X" },
+{ id:"lucky_jet", name:"Lucky Jet" }
+];
+
+box.innerHTML="";
+
+for(const game of games){
+
+const entry=document.createElement("div");
+entry.className="result";
+entry.textContent="Analyse de "+game.name+"...";
+
+box.appendChild(entry);
+
+try{
+
+const response=await fetch(
+"/api/crash/forecast?game="+encodeURIComponent(game.id)
+);
+
+const data=await response.json();
+
+if(!response.ok){
+throw new Error(data.error || "Données indisponibles");
+}
+
+const s=data.statistics;
+const r=data.indicativeReference;
+
+entry.innerHTML="";
+
+const title=document.createElement("h3");
+title.textContent="🎮 "+game.name;
+
+const details=document.createElement("p");
+details.textContent=
+"50 tours : "+data.roundsAnalyzed+
+" | Moyenne : "+s.average+"x"+
+" | Médiane : "+s.median+"x";
+
+const range=document.createElement("p");
+range.textContent=
+"Fourchette historique : "+r.lower+"x à "+r.upper+"x";
+
+const recommendation=document.createElement("strong");
+recommendation.textContent=data.recommendation;
+
+entry.append(title,details,range,recommendation);
+
+}catch(error){
+
+entry.textContent=game.name+" : "+error.message;
+
+}
 
 }
 
