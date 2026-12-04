@@ -1,1 +1,121 @@
-# Adamou-Ai
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ADAMOU AI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1220;color:white;font-family:Arial,sans-serif}
+header{background:#111e32;padding:24px 15px;text-align:center;border-bottom:2px solid #19c37d}
+header h1{color:#19c37d;margin:0;font-size:30px}
+header p{color:#b8c4d6}
+main{padding:16px;max-width:800px;margin:auto}
+.card{background:#17243a;padding:18px;margin:15px 0;border-radius:14px}
+h2{color:#19c37d;font-size:19px}
+button{background:#19c37d;color:#07130d;border:0;padding:13px 17px;border-radius:8px;font-weight:bold;margin:5px;cursor:pointer}
+.match{background:#22334d;padding:14px;border-radius:10px;margin:10px 0}
+.score{font-size:25px;font-weight:bold;color:#19c37d;margin:8px}
+small{color:#b8c4d6}
+.status{color:#19c37d}
+footer{text-align:center;color:#8999ae;padding:25px}
+</style>
+</head>
+<body>
+
+<header>
+<h1>ADAMOU AI</h1>
+<p>Votre assistant intelligent d'analyse sportive</p>
+<div class="status" id="status">Connexion au serveur...</div>
+</header>
+
+<main>
+
+<section class="card">
+<h2>⚽ FOOTBALL EN DIRECT</h2>
+<p>Suivez les matchs et les scores en temps réel.</p>
+<button onclick="loadMatches()">Actualiser les matchs</button>
+<div id="matches">Chargement des matchs...</div>
+</section>
+
+<section class="card">
+<h2>📊 ANALYSE SPORTIVE</h2>
+<p>Consultez les matchs et leurs statistiques.</p>
+<button onclick="loadMatches()">Analyser les matchs disponibles</button>
+<div id="analysis">En attente des données...</div>
+</section>
+
+<section class="card">
+<h2>🚀 CLASH AIR</h2>
+<p>Outils d'analyse et historique des multiplicateurs.</p>
+<p><small>Module en préparation. Les résultats ne sont pas garantis.</small></p>
+</section>
+
+<section class="card">
+<h2>🎮 AUTRES JEUX</h2>
+<p>Modules Casino et autres jeux en préparation.</p>
+</section>
+
+</main>
+
+<footer>ADAMOU AI © 2026</footer>
+
+<script>
+async function loadMatches(){
+const box=document.getElementById("matches");
+const analysis=document.getElementById("analysis");
+box.innerHTML="Chargement des matchs...";
+analysis.innerHTML="Récupération des données...";
+
+try{
+const response=await fetch("/api/football/livescores");
+const data=await response.json();
+
+if(!response.ok){
+throw new Error(data.error || "Erreur API");
+}
+
+const matches=data.response || [];
+
+if(matches.length===0){
+box.innerHTML="Aucun match en direct actuellement.";
+analysis.innerHTML="Aucune donnée disponible pour une analyse.";
+return;
+}
+
+box.innerHTML="";
+
+matches.forEach(match=>{
+const home=match.teams.home.name;
+const away=match.teams.away.name;
+const hg=match.goals.home ?? 0;
+const ag=match.goals.away ?? 0;
+const minute=match.fixture.status.elapsed ?? "";
+const div=document.createElement("div");
+
+div.className="match";
+div.innerHTML=`
+<strong>${home}</strong> - <strong>${away}</strong>
+<div class="score">${hg} - ${ag}</div>
+<small>${match.league.name} | ${minute}' | ${match.fixture.status.long}</small>
+`;
+
+box.appendChild(div);
+});
+
+analysis.innerHTML=matches.length+
+" match(s) reçu(s). Les analyses détaillées seront ajoutées prochainement.";
+
+}catch(error){
+box.innerHTML="Erreur : "+error.message;
+analysis.innerHTML="Vérifiez la connexion au serveur.";
+}
+}
+
+document.getElementById("status").textContent="Serveur connecté";
+loadMatches();
+</script>
+
+</body>
+</html>
