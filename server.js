@@ -260,6 +260,64 @@ app.get("/api/football/analyze/:fixtureId", async (req, res) => {
   }
 });
 
+// ===== CONNEXION GAMEDATA365 : CRASH =====
+
+app.get("/api/crash/live", async (req, res) => {
+  try {
+    if (!process.env.CRASH_API_KEY) {
+      return res.status(500).json({
+        error: "Clé GameData365 non configurée"
+      });
+    }
+
+    const response = await fetch(
+      "https://api.gamedata365.com/v1/crash/live",
+      {
+        headers: {
+          "X-API-Key": process.env.CRASH_API_KEY
+        }
+      }
+    );
+
+    const data = await response.json();
+    res.status(response.status).json(data);
+
+  } catch (error) {
+    res.status(502).json({ error: error.message });
+  }
+});
+
+app.get("/api/crash/history", async (req, res) => {
+  try {
+    const game = req.query.game || "jetx";
+    const limit = Math.min(
+      Math.max(Number(req.query.limit) || 50, 1),
+      100
+    );
+
+    const url = new URL(
+      "https://api.gamedata365.com/v1/crash/history"
+    );
+
+    url.searchParams.set("game", game);
+    url.searchParams.set("limit", String(limit));
+
+    const response = await fetch(url, {
+      headers: {
+        "X-API-Key": process.env.CRASH_API_KEY
+      }
+    });
+
+    const data = await response.json();
+    res.status(response.status).json(data);
+
+  } catch (error) {
+    res.status(502).json({ error: error.message });
+  }
+});
+
+// ===== FIN CONNEXION CRASH =====
+
 app.listen(PORT, "0.0.0.0", () => {
   console.log("ADAMOU AI demarre sur le port " + PORT);
 });
