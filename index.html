@@ -15,10 +15,14 @@ main{padding:16px;max-width:800px;margin:auto}
 .card{background:#17243a;padding:18px;margin:15px 0;border-radius:14px}
 h2{color:#19c37d;font-size:19px}
 button{background:#19c37d;color:#07130d;border:0;padding:13px 17px;border-radius:8px;font-weight:bold;margin:5px;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
 .match{background:#22334d;padding:14px;border-radius:10px;margin:10px 0}
 .score{font-size:25px;font-weight:bold;color:#19c37d;margin:8px}
 small{color:#b8c4d6}
 .status{color:#19c37d}
+.result{background:#101c2e;padding:13px;margin-top:12px;border-radius:9px;line-height:1.7}
+.probability{color:#19c37d;font-weight:bold}
+.error{color:#ff8585}
 footer{text-align:center;color:#8999ae;padding:25px}
 </style>
 </head>
@@ -41,9 +45,8 @@ footer{text-align:center;color:#8999ae;padding:25px}
 
 <section class="card">
 <h2>📊 ANALYSE SPORTIVE</h2>
-<p>Consultez les matchs et leurs statistiques.</p>
-<button onclick="loadMatches()">Analyser les matchs disponibles</button>
-<div id="analysis">En attente des données...</div>
+<p>Choisissez un match et appuyez sur Analyser pour consulter les statistiques et les probabilités estimées.</p>
+<div id="analysis">En attente des matchs...</div>
 </section>
 
 <section class="card">
@@ -65,8 +68,9 @@ footer{text-align:center;color:#8999ae;padding:25px}
 async function loadMatches(){
 const box=document.getElementById("matches");
 const analysis=document.getElementById("analysis");
-box.innerHTML="Chargement des matchs...";
-analysis.innerHTML="Récupération des données...";
+
+box.textContent="Chargement des matchs...";
+analysis.textContent="Récupération des données...";
 
 try{
 const response=await fetch("/api/football/livescores");
@@ -79,12 +83,13 @@ throw new Error(data.error || "Erreur API");
 const matches=data.response || [];
 
 if(matches.length===0){
-box.innerHTML="Aucun match en direct actuellement.";
-analysis.innerHTML="Aucune donnée disponible pour une analyse.";
+box.textContent="Aucun match en direct actuellement.";
+analysis.textContent="Aucune rencontre disponible pour le moment.";
 return;
 }
 
 box.innerHTML="";
+analysis.innerHTML="";
 
 matches.forEach(match=>{
 const home=match.teams.home.name;
@@ -92,24 +97,122 @@ const away=match.teams.away.name;
 const hg=match.goals.home ?? 0;
 const ag=match.goals.away ?? 0;
 const minute=match.fixture.status.elapsed ?? "";
-const div=document.createElement("div");
+const fixtureId=match.fixture.id;
 
+const div=document.createElement("div");
 div.className="match";
-div.innerHTML=`
-<strong>${home}</strong> - <strong>${away}</strong>
-<div class="score">${hg} - ${ag}</div>
-<small>${match.league.name} | ${minute}' | ${match.fixture.status.long}</small>
-`;
+
+const title=document.createElement("strong");
+title.textContent=home+" - "+away;
+
+const score=document.createElement("div");
+score.className="score";
+score.textContent=hg+" - "+ag;
+
+const details=document.createElement("small");
+details.textContent=match.league.name+" | "+minute+"' | "+match.fixture.status.long;
+
+const analyseButton=document.createElement("button");
+analyseButton.textContent="Analyser ce match";
+
+const result=document.createElement("div");
+result.className="result";
+result.style.display="none";
+
+analyseButton.addEventListener("click",()=>{
+analyzeMatch(fixtureId,result,analyseButton);
+});
+
+div.appendChild(title);
+div.appendChild(score);
+div.appendChild(details);
+div.appendChild(document.createElement("br"));
+div.appendChild(analyseButton);
+div.appendChild(result);
 
 box.appendChild(div);
 });
 
-analysis.innerHTML=matches.length+
-" match(s) reçu(s). Les analyses détaillées seront ajoutées prochainement.";
+analysis.textContent=matches.length+" match(s) disponible(s). Appuyez sur « Analyser ce match » sous une rencontre pour obtenir son analyse.";
 
 }catch(error){
-box.innerHTML="Erreur : "+error.message;
-analysis.innerHTML="Vérifiez la connexion au serveur.";
+box.textContent="Erreur : "+error.message;
+analysis.textContent="Vérifiez la connexion au serveur.";
+}
+}
+
+async function analyzeMatch(fixtureId,result,button){
+button.disabled=true;
+button.textContent="Analyse en cours...";
+result.style.display="block";
+result.textContent="ADAMOU AI analyse les statistiques des équipes...";
+
+try{
+const response=await fetch("/api/football/analyze/"+encodeURIComponent(fixtureId));
+const data=await response.json();
+
+if(!response.ok){
+throw new Error(data.error || "Impossible d'obtenir l'analyse");
+}
+
+const home=data.match.home;
+const away=data.match.away;
+const h=data.recentForm.home;
+const a=data.recentForm.away;
+const p=data.estimatedProbabilities;
+
+result.innerHTML="";
+
+function addLine(parent,label,value){
+const line=document.createElement("div");
+const strong=document.createElement("strong");
+strong.textContent=label+" : ";
+line.appendChild(strong);
+line.appendChild(document.createTextNode(value));
+parent.appendChild(line);
+}
+
+const heading=document.createElement("h3");
+heading.style.color="#19c37d";
+heading.textContent="📊 Analyse de ADAMOU AI";
+result.appendChild(heading);
+
+addLine(result,"Match",home+" - "+away);
+addLine(result,"Championnat",data.match.league);
+
+const formTitle=document.createElement("h4");
+formTitle.textContent="Forme récente (10 derniers matchs)";
+result.appendChild(formTitle);
+
+addLine(result,home,h.wins+" victoires, "+h.draws+" nuls, "+h.losses+" défaites");
+addLine(result,"Buts marqués / encaissés",h.averageScored+" / "+h.averageConceded);
+
+addLine(result,away,a.wins+" victoires, "+a.draws+" nuls, "+a.losses+" défaites");
+addLine(result,"Buts marqués / encaissés",a.averageScored+" / "+a.averageConceded);
+
+const probTitle=document.createElement("h4");
+probTitle.textContent="Probabilités estimées";
+result.appendChild(probTitle);
+
+const probability=document.createElement("div");
+probability.className="probability";
+addLine(probability,"Victoire "+home,p.home+" %");
+addLine(probability,"Match nul",p.draw+" %");
+addLine(probability,"Victoire "+away,p.away+" %");
+addLine(probability,"Buts attendus",p.expectedGoals.home+" - "+p.expectedGoals.away);
+result.appendChild(probability);
+
+const note=document.createElement("small");
+note.textContent=data.note || "Estimations statistiques non garanties.";
+result.appendChild(document.createElement("br"));
+result.appendChild(note);
+
+}catch(error){
+result.textContent="Erreur : "+error.message;
+result.className="result error";
+}finally{
+button.disabled=false;
+button.textContent="Analyser à nouveau";
 }
 }
 
