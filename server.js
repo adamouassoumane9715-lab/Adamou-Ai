@@ -105,8 +105,8 @@ app.get("/api/football/analyze/:fixtureId", async (req, res) => {
     const awayId = match.teams.away.id;
 
     const [homeData, awayData] = await Promise.all([
-      footballAPI("/fixtures?team=" + homeId + "&last=10"),
-      footballAPI("/fixtures?team=" + awayId + "&last=10")
+      footballAPI("/fixtures?team=" + homeId + "&season=2026"),
+      footballAPI("/fixtures?team=" + awayId + "&season=2026")
     ]);
 
     function statistics(fixtures, teamId) {
