@@ -341,8 +341,212 @@ app.get("/api/crash/history", async (req, res) => {
 
 // ===== ANALYSE STATISTIQUE DES 50 DERNIERS TOURS =====
 
+/* ===== MOTEUR D'ANALYSE AVANCE ADAMOU AI ===== */
+
 app.get("/api/crash/forecast", async (req, res) => {
   try {
+    const key = process.env.CRASH_API_KEY;
+
+    if (!key) {
+      return res.status(500).json({
+        error: "Clé GameData365 non configurée"
+      });
+    }
+
+    const allowedGames = ["jetx", "aviator_1x", "lucky_jet"];
+    const game = req.query.game || "jetx";
+
+    if (!allowedGames.includes(game)) {
+      return res.status(400).json({
+        error: "Jeu non autorisé"
+      });
+    }
+
+    const url = new URL(
+      "https://api.gamedata365.com/v1/crash/history"
+    );
+
+    url.searchParams.set("game", game);
+    url.searchParams.set("limit", "200");
+
+    const response = await fetch(url, {
+      headers: { "X-API-Key": key }
+    });
+
+    const data = await response.json();
+
+    if (!response.ok || data.status === "error") {
+      return res.status(response.status).json(data);
+    }
+
+    const rounds = Array.isArray(data.rounds)
+      ? data.rounds
+      : [];
+
+    const values = rounds
+      .map(round => Number(
+        round.multiplier ??
+        round.multiplicateur ??
+        round.value ??
+        round.crash
+      ))
+      .filter(value =>
+        Number.isFinite(value) && value >= 1
+      );
+
+    if (values.length < 20) {
+      return res.status(422).json({
+        error: "Pas assez de résultats valides",
+        received: values.length,
+        required: 20
+      });
+    }
+
+    function percentile(list, percent) {
+      const sorted = [...list].sort((a, b) => a - b);
+      const position = (sorted.length - 1) * percent;
+      const lower = Math.floor(position);
+      const upper = Math.ceil(position);
+
+      if (lower === upper) return sorted[lower];
+
+      return sorted[lower] +
+        (sorted[upper] - sorted[lower]) *
+        (position - lower);
+    }
+
+    function analyzeWindow(list) {
+      const average =
+        list.reduce((sum, value) => sum + value, 0) /
+        list.length;
+
+      return {
+        count: list.length,
+        average: Number(average.toFixed(2)),
+        median: Number(percentile(list, 0.50).toFixed(2)),
+        q1: Number(percentile(list, 0.25).toFixed(2)),
+        q3: Number(percentile(list, 0.75).toFixed(2)),
+        below2: list.filter(v => v < 2).length,
+        between2and5: list.filter(v => v >= 2 && v < 5).length,
+        above5: list.filter(v => v >= 5).length
+      };
+    }
+
+    const last200 = values.slice(0, 200);
+    const last50 = values.slice(0, 50);
+    const last20 = values.slice(0, 20);
+
+    const analysis200 = analyzeWindow(last200);
+    const analysis50 = analyzeWindow(last50);
+    const analysis20 = analyzeWindow(last20);
+
+    // Détection des séquences récentes
+    let currentLowSequence = 0;
+    let currentHighSequence = 0;
+
+    for (const value of last20) {
+      if (value < 2) currentLowSequence++;
+      else break;
+    }
+
+    for (const value of last20) {
+      if (value >= 5) currentHighSequence++;
+      else break;
+    }
+
+    const recentAverage = analysis20.average;
+    const generalAverage = analysis200.average;
+
+    const variation = generalAverage > 0
+      ? Number(
+          ((recentAverage - generalAverage) /
+          generalAverage * 100).toFixed(2)
+        )
+      : 0;
+
+    let variationLabel = "Variation faible";
+
+    if (Math.abs(variation) >= 50) {
+      variationLabel = "Variation importante";
+    } else if (Math.abs(variation) >= 20) {
+      variationLabel = "Variation modérée";
+    }
+
+    // Fourchette descriptive historique
+    const estimate = {
+      lower: analysis200.q1,
+      central: analysis200.median,
+      upper: analysis200.q3,
+      explanation:
+        "Cette fourchette décrit les résultats historiques. Elle ne prédit pas le prochain tour."
+    };
+
+    res.json({
+      app: "ADAMOU AI",
+      game,
+      roundsAnalyzed: last200.length,
+
+      statistics: {
+        average: analysis200.average,
+        median: analysis200.median,
+        lowerQuartile: analysis200.q1,
+        upperQuartile: analysis200.q3,
+        recent10Average: Number(
+          (
+            last20.slice(0, 10).reduce((sum, v) => sum + v, 0) /
+            Math.min(10, last20.length)
+          ).toFixed(2)
+        ),
+        below2: analysis200.below2,
+        between2and5: analysis200.between2and5,
+        above5: analysis200.above5
+      },
+
+      multiPeriodAnalysis: {
+        last200: analysis200,
+        last50: analysis50,
+        last20: analysis20
+      },
+
+      sequenceAnalysis: {
+        consecutiveResultsBelow2: currentLowSequence,
+        consecutiveResultsAbove5: currentHighSequence
+      },
+
+      variationAnalysis: {
+        recentVsGeneralPercent: variation,
+        description: variationLabel
+      },
+
+      indicativeReference: {
+        lower: estimate.lower,
+        upper: estimate.upper,
+        centralValue: estimate.central
+      },
+
+      nextRoundEstimate: {
+        historicalRange: estimate,
+        reliability: "Non validée",
+        warning:
+          "Il est impossible de déduire avec fiabilité le prochain multiplicateur à partir des seuls résultats passés."
+      },
+
+      recommendation:
+        "ATTENDRE — AUCUNE PRÉDICTION FIABLE",
+
+      warning:
+        "Analyse descriptive des résultats historiques. Les jeux Crash peuvent produire des résultats indépendants et imprévisibles."
+    });
+
+  } catch (error) {
+    res.status(502).json({
+      error: error.message
+    });
+  }
+});
+
+/* ===== FIN MOTEUR D'ANALYSE AVANCE ===== */
+
     const key = process.env.CRASH_API_KEY;
 
     if (!key) {
