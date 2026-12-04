@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ADAMOU AI</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1220;color:white;font-family:Arial,sans-serif}
@@ -17,7 +18,9 @@ h2{color:#19c37d;font-size:19px}
 h3,h4{color:#19c37d}
 button{background:#19c37d;color:#07130d;border:0;padding:13px 17px;border-radius:8px;font-weight:bold;margin:5px;cursor:pointer}
 button:disabled{opacity:.6}
-input{padding:13px;border-radius:8px;border:0;width:65%;max-width:220px;font-size:16px}
+input,select{padding:13px;border-radius:8px;border:0;font-size:16px;max-width:100%}
+input{width:65%;max-width:220px}
+select{width:100%;background:white;color:#111}
 .match{background:#22334d;padding:14px;border-radius:10px;margin:10px 0}
 .score{font-size:25px;font-weight:bold;color:#19c37d;margin:8px}
 small{color:#b8c4d6}
@@ -29,8 +32,23 @@ small{color:#b8c4d6}
 .stat strong{display:block;color:#19c37d;font-size:21px;margin-top:5px}
 .history-item{background:#22334d;padding:10px;margin:7px 0;border-radius:8px;display:flex;justify-content:space-between;gap:10px}
 footer{text-align:center;color:#8999ae;padding:25px}
+
+/* TABLEAU DE BORD CRASH */
+.crash-game-card{background:#22334d;padding:14px;margin:10px 0;border-radius:10px}
+.crash-multiplier{font-size:34px;color:#19c37d;font-weight:bold;margin:12px 0}
+.crash-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.crash-stat{background:#101c2e;padding:12px;border-radius:9px;overflow-wrap:anywhere}
+.crash-stat strong{display:block;color:#19c37d;font-size:21px;margin-top:5px}
+.crash-round{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#22334d;padding:10px;margin:6px 0;border-radius:8px}
+.crash-round strong{color:#19c37d}
+#crashChart{width:100%;height:210px;background:#101c2e;border-radius:10px}
+.crash-note{line-height:1.6;color:#b8c4d6}
+@media(max-width:400px){
+.crash-grid{grid-template-columns:1fr}
+}
 </style>
 </head>
+
 <body>
 
 <header>
@@ -59,14 +77,11 @@ footer{text-align:center;color:#8999ae;padding:25px}
 <p>Enregistrez les multiplicateurs observés pour analyser leur historique.</p>
 
 <div>
-<input id="multiplierInput" type="number" min="1" step="0.01"
-placeholder="Exemple : 2.50">
+<input id="multiplierInput" type="number" min="1" step="0.01" placeholder="Exemple : 2.50">
 <button onclick="addMultiplier()">Enregistrer</button>
 </div>
 
-<div id="crashStats" class="result">
-Chargement des statistiques...
-</div>
+<div id="crashStats" class="result">Chargement des statistiques...</div>
 
 <h3>Historique des multiplicateurs</h3>
 <div id="multiplierHistory">Aucun résultat enregistré.</div>
@@ -82,11 +97,56 @@ Chargement des statistiques...
 <p><small>Les jeux de hasard ne peuvent pas être prédits de manière fiable.</small></p>
 </section>
 
+<!-- NOUVEAU TABLEAU DE BORD CRASH -->
+
+<section class="card">
+<h2>🚀 ADAMOU AI — CRASH INTELLIGENCE</h2>
+<p>Suivi automatique des données disponibles sur les jeux Crash.</p>
+
+<label for="crashGameSelect">Choisir un jeu :</label>
+<br><br>
+
+<select id="crashGameSelect">
+<option value="aviator_1x">Aviator 1xBet</option>
+<option value="jetx">JetX</option>
+<option value="lucky_jet">Lucky Jet</option>
+</select>
+
+<button id="crashRefreshButton" onclick="loadCrashDashboard()">
+Actualiser les données
+</button>
+
+<div id="crashLiveStatus" class="result">
+En attente des données...
+</div>
+
+<div id="crashLiveResult" class="crash-game-card">
+Dernier multiplicateur : en attente
+</div>
+
+<h3>📊 Statistiques historiques</h3>
+<div id="crashDashboardStats" class="crash-grid"></div>
+
+<h3>📈 Évolution des multiplicateurs</h3>
+<canvas id="crashChart" width="700" height="250"></canvas>
+
+<h3>Derniers résultats</h3>
+<div id="crashDashboardHistory"></div>
+
+<p class="crash-note">
+Les statistiques décrivent uniquement les résultats passés.
+Elles ne prédisent pas le prochain multiplicateur et ne garantissent aucun gain.
+</p>
+</section>
+
 </main>
 
 <footer>ADAMOU AI © 2026</footer>
 
 <script>
+
+/* FOOTBALL EN DIRECT */
+
 async function loadMatches(){
 const box=document.getElementById("matches");
 const analysis=document.getElementById("analysis");
@@ -164,6 +224,8 @@ analysis.textContent="Vérifiez la connexion au serveur.";
 }
 }
 
+/* ANALYSE SPORTIVE */
+
 async function analyzeMatch(fixtureId,result,button){
 button.disabled=true;
 button.textContent="Analyse en cours...";
@@ -238,7 +300,7 @@ button.textContent="Analyser à nouveau";
 }
 }
 
-/* MODULE CLASH AIR */
+/* MODULE CLASH AIR MANUEL */
 
 const STORAGE_KEY="adamou_ai_multipliers";
 
@@ -345,9 +407,237 @@ alert("Impossible d'effacer l'historique.");
 }
 }
 
+/* TABLEAU DE BORD CRASH INTELLIGENCE */
+
+async function loadCrashDashboard(){
+
+const game=document.getElementById("crashGameSelect").value;
+const status=document.getElementById("crashLiveStatus");
+const liveBox=document.getElementById("crashLiveResult");
+const statsBox=document.getElementById("crashDashboardStats");
+const historyBox=document.getElementById("crashDashboardHistory");
+const refreshButton=document.getElementById("crashRefreshButton");
+
+refreshButton.disabled=true;
+status.className="result";
+status.textContent="Récupération des données...";
+liveBox.textContent="Chargement...";
+statsBox.innerHTML="";
+historyBox.innerHTML="";
+
+let liveOK=false;
+
+try{
+
+/* DONNEES EN DIRECT */
+
+const liveResponse=await fetch("/api/crash/live");
+const liveData=await liveResponse.json();
+
+if(!liveResponse.ok){
+throw new Error(liveData.error || "Erreur des données directes");
+}
+
+const currentGame=(liveData.games || []).find(
+g=>g.game_id===game
+);
+
+if(currentGame && currentGame.latest){
+
+liveBox.innerHTML="";
+
+const name=document.createElement("h3");
+name.textContent=currentGame.game_name;
+liveBox.appendChild(name);
+
+const multiplier=document.createElement("div");
+multiplier.className="crash-multiplier";
+multiplier.textContent=
+Number(currentGame.latest.multiplier).toFixed(2)+"x";
+liveBox.appendChild(multiplier);
+
+const info=document.createElement("small");
+info.textContent=currentGame.stale
+?"Données anciennes : actualisation nécessaire."
+:"Données reçues il y a "+
+Number(currentGame.age_seconds).toFixed(1)+" secondes.";
+
+liveBox.appendChild(info);
+
+const round=document.createElement("p");
+round.textContent="Manche : "+
+(currentGame.latest.round_id || "Non disponible");
+liveBox.appendChild(round);
+
+liveOK=true;
+
+}else{
+liveBox.textContent=
+"Aucun résultat disponible pour ce jeu dans les données reçues.";
+}
+
+/* HISTORIQUE */
+
+const historyResponse=await fetch(
+"/api/crash/history?game="+encodeURIComponent(game)+"&limit=50"
+);
+
+const historyData=await historyResponse.json();
+
+if(!historyResponse.ok){
+throw new Error(
+historyData.message || historyData.error || "Erreur historique"
+);
+}
+
+/* COMPATIBILITE DES FORMATS DE DONNEES */
+
+const rounds=(historyData.rounds || []).map(round=>{
+return {
+multiplier:Number(round.multiplier ?? round.multiplicateur),
+timestamp:round.timestamp || round.horodatage || "Date inconnue",
+round_id:round.round_id || " "
+};
+}).filter(round=>
+Number.isFinite(round.multiplier) && round.multiplier>=1
+);
+
+if(rounds.length===0){
+status.textContent=liveOK
+?"Données directes reçues. Aucun historique disponible."
+:"Aucun résultat disponible.";
+historyBox.textContent="Aucun résultat historique disponible.";
+return;
+}
+
+/* STATISTIQUES */
+
+const values=rounds.map(r=>r.multiplier);
+const average=values.reduce((sum,v)=>sum+v,0)/values.length;
+const highest=Math.max(...values);
+const below2=values.filter(v=>v<2).length;
+const between2and5=values.filter(v=>v>=2 && v<5).length;
+const above5=values.filter(v=>v>=5).length;
+
+function addCrashStat(label,value){
+const item=document.createElement("div");
+item.className="crash-stat";
+
+const title=document.createElement("span");
+title.textContent=label;
+
+const number=document.createElement("strong");
+number.textContent=value;
+
+item.appendChild(title);
+item.appendChild(number);
+statsBox.appendChild(item);
+}
+
+addCrashStat("Résultats",values.length);
+addCrashStat("Moyenne",average.toFixed(2)+"x");
+addCrashStat("Record",highest.toFixed(2)+"x");
+addCrashStat("Inférieurs à 2x",below2);
+addCrashStat("Entre 2x et 5x",between2and5);
+addCrashStat("À partir de 5x",above5);
+
+/* HISTORIQUE */
+
+historyBox.innerHTML="";
+
+rounds.forEach(round=>{
+
+const item=document.createElement("div");
+item.className="crash-round";
+
+const date=document.createElement("small");
+date.textContent=round.timestamp;
+
+const value=document.createElement("strong");
+value.textContent=round.multiplier.toFixed(2)+"x";
+
+item.appendChild(date);
+item.appendChild(value);
+historyBox.appendChild(item);
+
+});
+
+/* GRAPHIQUE */
+
+drawCrashChart(values.slice().reverse());
+
+status.textContent=
+"Connexion GameData365 : opérationnelle. Historique reçu : "+
+values.length+" résultats.";
+
+}catch(error){
+
+status.textContent="Erreur : "+error.message;
+status.className="result error";
+
+if(!liveOK){
+liveBox.textContent="Impossible de récupérer les données en direct.";
+}
+
+}finally{
+
+refreshButton.disabled=false;
+
+}
+
+}
+
+/* DESSIN DU GRAPHIQUE */
+
+function drawCrashChart(values){
+
+const canvas=document.getElementById("crashChart");
+const ctx=canvas.getContext("2d");
+
+ctx.clearRect(0,0,canvas.width,canvas.height);
+
+if(!values.length){
+return;
+}
+
+const max=Math.max(5,...values);
+const step=canvas.width/Math.max(values.length-1,1);
+
+ctx.beginPath();
+ctx.strokeStyle="#19c37d";
+ctx.lineWidth=3;
+
+values.forEach((value,index)=>{
+
+const x=index*step;
+const y=canvas.height-25-
+(value/max)*(canvas.height-50);
+
+if(index===0){
+ctx.moveTo(x,y);
+}else{
+ctx.lineTo(x,y);
+}
+
+});
+
+ctx.stroke();
+
+}
+
+/* ACTUALISATION AU CHANGEMENT DE JEU */
+
+document.getElementById("crashGameSelect")
+.addEventListener("change",loadCrashDashboard);
+
+/* DEMARRAGE DE L'APPLICATION */
+
 document.getElementById("status").textContent="Serveur connecté";
+
 displayMultipliers();
 loadMatches();
+loadCrashDashboard();
+
 </script>
 
 </body>
