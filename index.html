@@ -14,15 +14,20 @@ header p{color:#b8c4d6}
 main{padding:16px;max-width:800px;margin:auto}
 .card{background:#17243a;padding:18px;margin:15px 0;border-radius:14px}
 h2{color:#19c37d;font-size:19px}
+h3,h4{color:#19c37d}
 button{background:#19c37d;color:#07130d;border:0;padding:13px 17px;border-radius:8px;font-weight:bold;margin:5px;cursor:pointer}
-button:disabled{opacity:.6;cursor:wait}
+button:disabled{opacity:.6}
+input{padding:13px;border-radius:8px;border:0;width:65%;max-width:220px;font-size:16px}
 .match{background:#22334d;padding:14px;border-radius:10px;margin:10px 0}
 .score{font-size:25px;font-weight:bold;color:#19c37d;margin:8px}
 small{color:#b8c4d6}
 .status{color:#19c37d}
-.result{background:#101c2e;padding:13px;margin-top:12px;border-radius:9px;line-height:1.7}
+.result{background:#101c2e;padding:13px;margin-top:12px;border-radius:9px;line-height:1.7;overflow-wrap:anywhere}
 .probability{color:#19c37d;font-weight:bold}
 .error{color:#ff8585}
+.stat{display:inline-block;background:#22334d;padding:12px;margin:5px;border-radius:9px;min-width:110px}
+.stat strong{display:block;color:#19c37d;font-size:21px;margin-top:5px}
+.history-item{background:#22334d;padding:10px;margin:7px 0;border-radius:8px;display:flex;justify-content:space-between;gap:10px}
 footer{text-align:center;color:#8999ae;padding:25px}
 </style>
 </head>
@@ -45,19 +50,36 @@ footer{text-align:center;color:#8999ae;padding:25px}
 
 <section class="card">
 <h2>📊 ANALYSE SPORTIVE</h2>
-<p>Choisissez un match et appuyez sur Analyser pour consulter les statistiques et les probabilités estimées.</p>
+<p>Choisissez un match pour consulter les statistiques et les probabilités estimées.</p>
 <div id="analysis">En attente des matchs...</div>
 </section>
 
 <section class="card">
 <h2>🚀 CLASH AIR</h2>
-<p>Outils d'analyse et historique des multiplicateurs.</p>
-<p><small>Module en préparation. Les résultats ne sont pas garantis.</small></p>
+<p>Enregistrez les multiplicateurs observés pour analyser leur historique.</p>
+
+<div>
+<input id="multiplierInput" type="number" min="1" step="0.01"
+placeholder="Exemple : 2.50">
+<button onclick="addMultiplier()">Enregistrer</button>
+</div>
+
+<div id="crashStats" class="result">
+Chargement des statistiques...
+</div>
+
+<h3>Historique des multiplicateurs</h3>
+<div id="multiplierHistory">Aucun résultat enregistré.</div>
+
+<button onclick="clearMultipliers()">Effacer l'historique</button>
+
+<p><small>Les statistiques décrivent les résultats enregistrés. Elles ne permettent pas de prédire le prochain multiplicateur ni de garantir un gain.</small></p>
 </section>
 
 <section class="card">
 <h2>🎮 AUTRES JEUX</h2>
 <p>Modules Casino et autres jeux en préparation.</p>
+<p><small>Les jeux de hasard ne peuvent pas être prédits de manière fiable.</small></p>
 </section>
 
 </main>
@@ -133,7 +155,8 @@ div.appendChild(result);
 box.appendChild(div);
 });
 
-analysis.textContent=matches.length+" match(s) disponible(s). Appuyez sur « Analyser ce match » sous une rencontre pour obtenir son analyse.";
+analysis.textContent=matches.length+
+" match(s) disponible(s). Appuyez sur Analyser ce match sous une rencontre.";
 
 }catch(error){
 box.textContent="Erreur : "+error.message;
@@ -145,7 +168,7 @@ async function analyzeMatch(fixtureId,result,button){
 button.disabled=true;
 button.textContent="Analyse en cours...";
 result.style.display="block";
-result.textContent="ADAMOU AI analyse les statistiques des équipes...";
+result.textContent="ADAMOU AI analyse les statistiques...";
 
 try{
 const response=await fetch("/api/football/analyze/"+encodeURIComponent(fixtureId));
@@ -173,7 +196,6 @@ parent.appendChild(line);
 }
 
 const heading=document.createElement("h3");
-heading.style.color="#19c37d";
 heading.textContent="📊 Analyse de ADAMOU AI";
 result.appendChild(heading);
 
@@ -181,13 +203,13 @@ addLine(result,"Match",home+" - "+away);
 addLine(result,"Championnat",data.match.league);
 
 const formTitle=document.createElement("h4");
-formTitle.textContent="Forme récente (10 derniers matchs)";
+formTitle.textContent="Forme récente";
 result.appendChild(formTitle);
 
-addLine(result,home,h.wins+" victoires, "+h.draws+" nuls, "+h.losses+" défaites");
+addLine(result,home,h.played+" matchs : "+h.wins+" victoires, "+h.draws+" nuls, "+h.losses+" défaites");
 addLine(result,"Buts marqués / encaissés",h.averageScored+" / "+h.averageConceded);
 
-addLine(result,away,a.wins+" victoires, "+a.draws+" nuls, "+a.losses+" défaites");
+addLine(result,away,a.played+" matchs : "+a.wins+" victoires, "+a.draws+" nuls, "+a.losses+" défaites");
 addLine(result,"Buts marqués / encaissés",a.averageScored+" / "+a.averageConceded);
 
 const probTitle=document.createElement("h4");
@@ -216,7 +238,115 @@ button.textContent="Analyser à nouveau";
 }
 }
 
+/* MODULE CLASH AIR */
+
+const STORAGE_KEY="adamou_ai_multipliers";
+
+function getMultipliers(){
+try{
+const saved=localStorage.getItem(STORAGE_KEY);
+const values=saved?JSON.parse(saved):[];
+return Array.isArray(values)?values.filter(v=>Number.isFinite(v)&&v>=1):[];
+}catch(error){
+return [];
+}
+}
+
+function saveMultipliers(values){
+localStorage.setItem(STORAGE_KEY,JSON.stringify(values));
+}
+
+function addMultiplier(){
+const input=document.getElementById("multiplierInput");
+const value=Number(input.value);
+
+if(!input.value || !Number.isFinite(value) || value<1){
+alert("Entre un multiplicateur valide, égal ou supérieur à 1.");
+return;
+}
+
+const values=getMultipliers();
+values.unshift(Number(value.toFixed(2)));
+
+try{
+saveMultipliers(values);
+input.value="";
+displayMultipliers();
+}catch(error){
+alert("Impossible d'enregistrer les données sur cet appareil.");
+}
+}
+
+function displayMultipliers(){
+const values=getMultipliers();
+const stats=document.getElementById("crashStats");
+const history=document.getElementById("multiplierHistory");
+
+if(values.length===0){
+stats.textContent="Aucun multiplicateur enregistré.";
+history.textContent="Aucun résultat enregistré.";
+return;
+}
+
+const average=values.reduce((sum,v)=>sum+v,0)/values.length;
+const highest=Math.max(...values);
+
+stats.innerHTML="";
+
+function createStat(label,value){
+const div=document.createElement("div");
+div.className="stat";
+const name=document.createElement("span");
+name.textContent=label;
+const number=document.createElement("strong");
+number.textContent=value;
+div.appendChild(name);
+div.appendChild(number);
+stats.appendChild(div);
+}
+
+createStat("Résultats",values.length);
+createStat("Moyenne",average.toFixed(2)+"x");
+createStat("Plus élevé",highest.toFixed(2)+"x");
+
+history.innerHTML="";
+
+values.slice(0,30).forEach((value,index)=>{
+const item=document.createElement("div");
+item.className="history-item";
+
+const number=document.createElement("strong");
+number.textContent=value.toFixed(2)+"x";
+
+const position=document.createElement("small");
+position.textContent="Résultat "+(index+1);
+
+item.appendChild(position);
+item.appendChild(number);
+history.appendChild(item);
+});
+
+if(values.length>30){
+const note=document.createElement("small");
+note.textContent="Affichage des 30 derniers résultats sur "+values.length+".";
+history.appendChild(note);
+}
+}
+
+function clearMultipliers(){
+if(!confirm("Veux-tu vraiment effacer tout l'historique Clash Air ?")){
+return;
+}
+try{
+localStorage.removeItem(STORAGE_KEY);
+displayMultipliers();
+}catch(error){
+alert("Impossible d'effacer l'historique.");
+}
+}
+
 document.getElementById("status").textContent="Serveur connecté";
+displayMultipliers();
 loadMatches();
 </script>
 
