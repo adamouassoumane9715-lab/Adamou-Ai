@@ -103,8 +103,11 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#d8e5f5}
 <div id="crashLiveResult" class="crash-game-card">
 Dernier multiplicateur : en attente
 </div>
-
 <h3>📊 Statistiques historiques</h3>
+  <h3>🧠 ANALYSE ET RECOMMANDATION ADAMOU AI</h3>
+<div id="crashForecast" class="result">
+En attente de l'analyse statistique...
+</div>
 <div id="crashDashboardStats" class="crash-grid"></div>
 
 <h3>📈 Évolution des multiplicateurs</h3>
@@ -437,7 +440,7 @@ element.appendChild(pre);
 
 async function loadCrashDashboard(){
 
-const game=document.getElementById("crashGameSelect").value;
+const game=document.getElementById("crashGameSelect").value;loadCrashForecast();
 const status=document.getElementById("crashLiveStatus");
 const liveBox=document.getElementById("crashLiveResult");
 const statsBox=document.getElementById("crashDashboardStats");
@@ -622,7 +625,91 @@ refresh.disabled=false;
 }
 
 }
+/* ANALYSE STATISTIQUE ADAMOU AI */
 
+async function loadCrashForecast(){
+
+const game=document.getElementById("crashGameSelect").value;
+const box=document.getElementById("crashForecast");
+
+box.textContent="Analyse des 50 derniers tours en cours...";
+
+try{
+
+const response=await fetch(
+"/api/crash/forecast?game="+encodeURIComponent(game)
+);
+
+const data=await response.json();
+
+if(!response.ok){
+throw new Error(data.error || "Analyse indisponible");
+}
+
+const s=data.statistics;
+const r=data.indicativeReference;
+
+box.innerHTML="";
+
+function addForecastLine(label,value){
+
+const line=document.createElement("div");
+const strong=document.createElement("strong");
+
+strong.textContent=label+" : ";
+
+line.append(
+strong,
+document.createTextNode(String(value))
+);
+
+box.appendChild(line);
+}
+
+const title=document.createElement("h3");
+title.textContent="📊 Résultats de l'analyse";
+box.appendChild(title);
+
+addForecastLine("Jeu analysé",data.game);
+addForecastLine("Tours analysés",data.roundsAnalyzed);
+addForecastLine("Moyenne générale",s.average+"x");
+addForecastLine("Médiane",s.median+"x");
+addForecastLine("Moyenne des 10 derniers",s.recent10Average+"x");
+
+const subtitle=document.createElement("h4");
+subtitle.textContent="Fourchette historique";
+box.appendChild(subtitle);
+
+addForecastLine("Quartile inférieur",r.lower+"x");
+addForecastLine("Quartile supérieur",r.upper+"x");
+addForecastLine("Valeur centrale",r.centralValue+"x");
+
+const counts=document.createElement("h4");
+counts.textContent="Répartition des résultats";
+box.appendChild(counts);
+
+addForecastLine("Inférieurs à 2x",s.below2);
+addForecastLine("Entre 2x et 5x",s.between2and5);
+addForecastLine("Supérieurs ou égaux à 5x",s.above5);
+
+const recommendation=document.createElement("h3");
+recommendation.textContent="🛑 "+data.recommendation;
+recommendation.style.color="#ffbd59";
+box.appendChild(recommendation);
+
+const warning=document.createElement("p");
+warning.className="note";
+warning.textContent=data.warning;
+box.appendChild(warning);
+
+}catch(error){
+
+box.textContent="Erreur d'analyse : "+error.message;
+box.className="result error";
+
+}
+
+}
 /* GRAPHIQUE */
 
 function drawCrashChart(values){
