@@ -5,10 +5,9 @@ const path = require("path");
 const app = express();
 const PORT = process.env.PORT || 3000;
 const API_KEY = process.env.API_FOOTBALL_KEY;
+const API_URL = "https://v3.football.api-sports.io";
 
 app.use(express.json());
-
-const API_URL = "https://v3.football.api-sports.io";
 
 async function footballAPI(endpoint) {
   if (!API_KEY) {
@@ -54,6 +53,7 @@ app.get("/api/football/livescores", async (req, res) => {
 app.get("/api/football/fixtures", async (req, res) => {
   try {
     const date = req.query.date;
+
     if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       return res.status(400).json({
         error: "Indique une date au format AAAA-MM-JJ"
@@ -67,18 +67,130 @@ app.get("/api/football/fixtures", async (req, res) => {
   }
 });
 
+// Récupération des dix derniers matchs terminés
+async function getRecentMatches(teamId) {
+  const data = await footballAPI(
+    "/fixtures?team=" + teamId + "&season=2024"
+  );
+
+  return data.response
+    .filter(item =>
+      item.goals.home !== null &&
+      item.goals.away !== null &&
+      ["FT", "AET", "PEN"].includes(item.fixture.status.short)
+    )
+    .sort((a, b) =>
+      b.fixture.timestamp - a.fixture.timestamp
+    )
+    .slice(0, 10);
+}
+
+function statistics(fixtures, teamId) {
+  let played = 0;
+  let wins = 0;
+  let draws = 0;
+  let losses = 0;
+  let scored = 0;
+  let conceded = 0;
+
+  fixtures.forEach(item => {
+    const isHome = item.teams.home.id === teamId;
+
+    const goalsFor = isHome
+      ? item.goals.home
+      : item.goals.away;
+
+    const goalsAgainst = isHome
+      ? item.goals.away
+      : item.goals.home;
+
+    played++;
+    scored += goalsFor;
+    conceded += goalsAgainst;
+
+    if (goalsFor > goalsAgainst) wins++;
+    else if (goalsFor === goalsAgainst) draws++;
+    else losses++;
+  });
+
+  return {
+    played,
+    wins,
+    draws,
+    losses,
+    averageScored: played
+      ? Number((scored / played).toFixed(2))
+      : 0,
+    averageConceded: played
+      ? Number((conceded / played).toFixed(2))
+      : 0
+  };
+}
+
+// Calcul de la loi de Poisson
+function poisson(lambda, goals) {
+  let result = Math.exp(-lambda);
+
+  for (let i = 1; i <= goals; i++) {
+    result *= lambda / i;
+  }
+
+  return result;
+}
+
+// Calcul des probabilités victoire, nul et défaite
+function calculateProbabilities(home, away) {
+  const lambdaHome = Math.max(
+    0.1,
+    (home.averageScored + away.averageConceded) / 2
+  );
+
+  const lambdaAway = Math.max(
+    0.1,
+    (away.averageScored + home.averageConceded) / 2
+  );
+
+  let homeWin = 0;
+  let draw = 0;
+  let awayWin = 0;
+
+  for (let h = 0; h <= 8; h++) {
+    for (let a = 0; a <= 8; a++) {
+      const probability =
+        poisson(lambdaHome, h) *
+        poisson(lambdaAway, a);
+
+      if (h > a) homeWin += probability;
+      else if (h === a) draw += probability;
+      else awayWin += probability;
+    }
+  }
+
+  const total = homeWin + draw + awayWin;
+
+  return {
+    home: Math.round(homeWin / total * 100),
+    draw: Math.round(draw / total * 100),
+    away: Math.round(awayWin / total * 100),
+    expectedGoals: {
+      home: Number(lambdaHome.toFixed(2)),
+      away: Number(lambdaAway.toFixed(2))
+    }
+  };
+}
+
 app.get("/api/football/team/:id/recent", async (req, res) => {
   try {
     const id = Number(req.params.id);
+
     if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({ error: "Identifiant équipe invalide" });
+      return res.status(400).json({
+        error: "Identifiant équipe invalide"
+      });
     }
 
-    const data = await footballAPI(
-      "/fixtures?team=" + id + "&last=10"
-    );
-
-    res.json(data);
+    const matches = await getRecentMatches(id);
+    res.json(matches);
   } catch (error) {
     res.status(502).json({ error: error.message });
   }
@@ -89,74 +201,43 @@ app.get("/api/football/analyze/:fixtureId", async (req, res) => {
     const fixtureId = Number(req.params.fixtureId);
 
     if (!Number.isInteger(fixtureId) || fixtureId <= 0) {
-      return res.status(400).json({ error: "Identifiant match invalide" });
+      return res.status(400).json({
+        error: "Identifiant match invalide"
+      });
     }
 
     const fixtureData = await footballAPI(
       "/fixtures?id=" + fixtureId
     );
 
-    if (!fixtureData.response.length) {
-      return res.status(404).json({ error: "Match introuvable" });
+    if (!fixtureData.response || !fixtureData.response.length) {
+      return res.status(404).json({
+        error: "Match introuvable"
+      });
     }
 
     const match = fixtureData.response[0];
     const homeId = match.teams.home.id;
     const awayId = match.teams.away.id;
 
-    const [homeData, awayData] = await Promise.all([
-      footballAPI("/fixtures?team=" + homeId + "&season=2024"),
-      footballAPI("/fixtures?team=" + awayId + "&season=2024")
+    const [homeMatches, awayMatches] = await Promise.all([
+      getRecentMatches(homeId),
+      getRecentMatches(awayId)
     ]);
 
-    function statistics(fixtures, teamId) {
-      let played = 0;
-      let wins = 0;
-      let draws = 0;
-      let losses = 0;
-      let scored = 0;
-      let conceded = 0;
+    const home = statistics(homeMatches, homeId);
+    const away = statistics(awayMatches, awayId);
 
-      fixtures.response.forEach(item => {
-        if (item.goals.home === null || item.goals.away === null) return;
-
-        const isHome = item.teams.home.id === teamId;
-        const goalsFor = isHome ? item.goals.home : item.goals.away;
-        const goalsAgainst = isHome ? item.goals.away : item.goals.home;
-
-        played++;
-        scored += goalsFor;
-        conceded += goalsAgainst;
-
-        if (goalsFor > goalsAgainst) wins++;
-        else if (goalsFor === goalsAgainst) draws++;
-        else losses++;
+    if (home.played === 0 || away.played === 0) {
+      return res.status(422).json({
+        error: "Pas assez de données historiques pour analyser ces équipes."
       });
-
-      return {
-        played,
-        wins,
-        draws,
-        losses,
-        averageScored: played ? Number((scored / played).toFixed(2)) : 0,
-        averageConceded: played ? Number((conceded / played).toFixed(2)) : 0
-      };
     }
 
-    const home = statistics(homeData, homeId);
-    const away = statistics(awayData, awayId);
-
-    const homeScore = home.averageScored + away.averageConceded;
-    const awayScore = away.averageScored + home.averageConceded;
-    const total = homeScore + awayScore;
-
-    const probabilities = total > 0 ? {
-      home: Math.round(100 * homeScore / total),
-      away: Math.round(100 * awayScore / total),
-      draw: Math.max(0, 100 - Math.round(100 * homeScore / total) - Math.round(100 * awayScore / total))
-    } : null;
+    const probabilities = calculateProbabilities(home, away);
 
     res.json({
+      app: "ADAMOU AI",
       match: {
         home: match.teams.home.name,
         away: match.teams.away.name,
@@ -167,11 +248,15 @@ app.get("/api/football/analyze/:fixtureId", async (req, res) => {
         away
       },
       estimatedProbabilities: probabilities,
-      note: "Estimations simplifiées basées sur les 10 derniers matchs disponibles. Ce ne sont pas des garanties."
+      method: "Modèle statistique simplifié basé sur la loi de Poisson",
+      dataSeason: 2024,
+      note: "Estimations statistiques, non garanties. Les données historiques de 2024 ne représentent pas nécessairement la forme actuelle des équipes."
     });
 
   } catch (error) {
-    res.status(502).json({ error: error.message });
+    res.status(502).json({
+      error: error.message
+    });
   }
 });
 
