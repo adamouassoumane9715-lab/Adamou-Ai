@@ -108,6 +108,10 @@ Dernier multiplicateur : en attente
 <div id="crashForecast" class="result">
 En attente de l'analyse statistique...
 </div>
+  <h3>📚 HISTORIQUE COMPARATIF</h3>
+<div id="crashForecastHistory" class="result">
+Aucune analyse enregistrée pour le moment.
+</div>
 <div id="crashDashboardStats" class="crash-grid"></div>
 
 <h3>📈 Évolution des multiplicateurs</h3>
@@ -625,6 +629,79 @@ refresh.disabled=false;
 }
 
 }
+  /* HISTORIQUE COMPARATIF DES ANALYSES */
+
+function saveForecastHistory(game,data){
+
+const key="adamou_forecast_history_"+game;
+
+let history=[];
+
+try{
+history=JSON.parse(localStorage.getItem(key)||"[]");
+if(!Array.isArray(history))history=[];
+}catch(error){
+history=[];
+}
+
+history.unshift({
+date:new Date().toLocaleString("fr-FR"),
+average:data.statistics.average,
+median:data.statistics.median,
+lower:data.statistics.lowerQuartile,
+upper:data.statistics.upperQuartile,
+recommendation:data.recommendation
+});
+
+history=history.slice(0,10);
+
+localStorage.setItem(key,JSON.stringify(history));
+
+displayForecastHistory(game);
+}
+
+function displayForecastHistory(game){
+
+const box=document.getElementById("crashForecastHistory");
+const key="adamou_forecast_history_"+game;
+
+let history=[];
+
+try{
+history=JSON.parse(localStorage.getItem(key)||"[]");
+}catch(error){
+history=[];
+}
+
+box.innerHTML="";
+
+if(!history.length){
+box.textContent="Aucune analyse enregistrée pour ce jeu.";
+return;
+}
+
+history.forEach((item,index)=>{
+
+const entry=document.createElement("div");
+entry.className="result";
+
+const title=document.createElement("strong");
+title.textContent="Analyse "+(index+1)+" — "+item.date;
+
+const details=document.createElement("p");
+details.textContent=
+"Moyenne : "+item.average+"x | Médiane : "+item.median+
+"x | Fourchette : "+item.lower+"x à "+item.upper+"x";
+
+const recommendation=document.createElement("p");
+recommendation.textContent=item.recommendation;
+
+entry.append(title,details,recommendation);
+box.appendChild(entry);
+
+});
+
+}
 /* ANALYSE STATISTIQUE ADAMOU AI */
 
 async function loadCrashForecast(){
@@ -646,7 +723,7 @@ if(!response.ok){
 throw new Error(data.error || "Analyse indisponible");
 }
 
-const s=data.statistics;
+const s=data.statistics;saveForecastHistory(game,data);
 const r=data.indicativeReference;
 
 box.innerHTML="";
