@@ -264,32 +264,52 @@ app.get("/api/football/analyze/:fixtureId", async (req, res) => {
 
 app.get("/api/crash/live", async (req, res) => {
   try {
-    if (!process.env.CRASH_API_KEY) {
+    const key = process.env.CRASH_API_KEY;
+
+    if (!key) {
       return res.status(500).json({
-        error: "Clé GameData365 non configurée"
+        error: "Clé GameData365 non configurée sur Render"
       });
     }
 
-    const response = await fetch(
-      "https://api.gamedata365.com/v1/crash/live",
-      {
-        headers: {
-          "X-API-Key": process.env.CRASH_API_KEY
-        }
-      }
+    const game = req.query.game || "jetx";
+
+    const url = new URL(
+      "https://api.gamedata365.com/v1/crash/live"
     );
 
+    url.searchParams.set("game", game);
+
+    const response = await fetch(url, {
+      headers: {
+        "X-API-Key": key
+      }
+    });
+
     const data = await response.json();
-    res.status(response.status).json(data);
+
+    return res.status(response.status).json(data);
 
   } catch (error) {
-    res.status(502).json({ error: error.message });
+    return res.status(502).json({
+      error: error.message
+    });
   }
 });
 
+
 app.get("/api/crash/history", async (req, res) => {
   try {
+    const key = process.env.CRASH_API_KEY;
+
+    if (!key) {
+      return res.status(500).json({
+        error: "Clé GameData365 non configurée sur Render"
+      });
+    }
+
     const game = req.query.game || "jetx";
+
     const limit = Math.min(
       Math.max(Number(req.query.limit) || 50, 1),
       100
@@ -304,17 +324,23 @@ app.get("/api/crash/history", async (req, res) => {
 
     const response = await fetch(url, {
       headers: {
-        "X-API-Key": process.env.CRASH_API_KEY
+        "X-API-Key": key
       }
     });
 
     const data = await response.json();
-    res.status(response.status).json(data);
+
+    return res.status(response.status).json(data);
 
   } catch (error) {
-    res.status(502).json({ error: error.message });
+    return res.status(502).json({
+      error: error.message
+    });
   }
 });
+
+// ===== FIN CONNEXION CRASH =====
+
 
 // ===== FIN CONNEXION CRASH =====
 
