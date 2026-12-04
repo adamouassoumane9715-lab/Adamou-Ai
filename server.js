@@ -341,6 +341,7 @@ app.get("/api/crash/history", async (req, res) => {
 
 // ===== ANALYSE STATISTIQUE DES 50 DERNIERS TOURS =====
 
+
 /* ===== MOTEUR D'ANALYSE AVANCE ADAMOU AI ===== */
 
 app.get("/api/crash/forecast", async (req, res) => {
@@ -362,28 +363,48 @@ app.get("/api/crash/forecast", async (req, res) => {
       });
     }
 
-    const url = new URL(
-      "https://api.gamedata365.com/v1/crash/history"
-    );
+    // Récupération de 200 tours par pages de 50
+    let allRounds = [];
+    let cursor = null;
+    let pageCount = 0;
 
-    url.searchParams.set("game", game);
-    url.searchParams.set("limit", "200");
+    while (allRounds.length < 200 && pageCount < 4) {
+      const url = new URL(
+        "https://api.gamedata365.com/v1/crash/history"
+      );
 
-    const response = await fetch(url, {
-      headers: { "X-API-Key": key }
-    });
+      url.searchParams.set("game", game);
+      url.searchParams.set("limit", "50");
 
-    const data = await response.json();
+      if (cursor) {
+        url.searchParams.set("cursor", cursor);
+      }
 
-    if (!response.ok || data.status === "error") {
-      return res.status(response.status).json(data);
+      const response = await fetch(url, {
+        headers: { "X-API-Key": key }
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || data.status === "error") {
+        return res.status(response.status).json(data);
+      }
+
+      const rounds = Array.isArray(data.rounds)
+        ? data.rounds
+        : [];
+
+      allRounds.push(...rounds);
+
+      cursor = data.next_cursor || null;
+      pageCount++;
+
+      if (!cursor || rounds.length === 0) {
+        break;
+      }
     }
 
-    const rounds = Array.isArray(data.rounds)
-      ? data.rounds
-      : [];
-
-    const values = rounds
+    const values = allRounds
       .map(round => Number(
         round.multiplier ??
         round.multiplicateur ??
@@ -392,7 +413,8 @@ app.get("/api/crash/forecast", async (req, res) => {
       ))
       .filter(value =>
         Number.isFinite(value) && value >= 1
-      );
+      )
+      .slice(0, 200);
 
     if (values.length < 20) {
       return res.status(422).json({
@@ -440,7 +462,6 @@ app.get("/api/crash/forecast", async (req, res) => {
     const analysis50 = analyzeWindow(last50);
     const analysis20 = analyzeWindow(last20);
 
-    // Détection des séquences récentes
     let currentLowSequence = 0;
     let currentHighSequence = 0;
 
@@ -454,14 +475,11 @@ app.get("/api/crash/forecast", async (req, res) => {
       else break;
     }
 
-    const recentAverage = analysis20.average;
-    const generalAverage = analysis200.average;
-
-    const variation = generalAverage > 0
-      ? Number(
-          ((recentAverage - generalAverage) /
-          generalAverage * 100).toFixed(2)
-        )
+    const variation = analysis200.average > 0
+      ? Number((
+          (analysis20.average - analysis200.average) /
+          analysis200.average * 100
+        ).toFixed(2))
       : 0;
 
     let variationLabel = "Variation faible";
@@ -472,19 +490,19 @@ app.get("/api/crash/forecast", async (req, res) => {
       variationLabel = "Variation modérée";
     }
 
-    // Fourchette descriptive historique
     const estimate = {
       lower: analysis200.q1,
       central: analysis200.median,
       upper: analysis200.q3,
       explanation:
-        "Cette fourchette décrit les résultats historiques. Elle ne prédit pas le prochain tour."
+        "Fourchette historique uniquement. Elle ne prédit pas le prochain tour."
     };
 
     res.json({
       app: "ADAMOU AI",
       game,
       roundsAnalyzed: last200.length,
+      pagesRetrieved: pageCount,
 
       statistics: {
         average: analysis200.average,
@@ -528,14 +546,14 @@ app.get("/api/crash/forecast", async (req, res) => {
         historicalRange: estimate,
         reliability: "Non validée",
         warning:
-          "Il est impossible de déduire avec fiabilité le prochain multiplicateur à partir des seuls résultats passés."
+          "Les résultats passés ne permettent pas de prédire fiablement le prochain multiplicateur."
       },
 
       recommendation:
         "ATTENDRE — AUCUNE PRÉDICTION FIABLE",
 
       warning:
-        "Analyse descriptive des résultats historiques. Les jeux Crash peuvent produire des résultats indépendants et imprévisibles."
+        "Analyse historique uniquement. Aucun résultat futur n'est garanti."
     });
 
   } catch (error) {
@@ -546,6 +564,7 @@ app.get("/api/crash/forecast", async (req, res) => {
 });
 
 /* ===== FIN MOTEUR D'ANALYSE AVANCE ===== */
+
 
     const key = process.env.CRASH_API_KEY;
 
