@@ -7,112 +7,97 @@
 <title>ADAMOU AI</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#0b1120;color:white;font-family:Arial,sans-serif}
-header{background:#111c32;padding:25px 15px;text-align:center;border-bottom:2px solid #16c784}
-h1{color:#16c784;margin:0;font-size:30px}
-header p{color:#cbd5e1}
-main{padding:18px;max-width:650px;margin:auto}
-.status{background:#12352f;color:#70f0b4;padding:12px;border-radius:10px;text-align:center;margin-bottom:20px}
-h2{font-size:20px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.card{background:#17243a;border:1px solid #30415d;padding:20px 10px;border-radius:13px;text-align:center}
-.card button{background:none;border:0;color:white;font-size:17px;font-weight:bold;width:100%;padding:8px;cursor:pointer}
-.card span{font-size:30px}
-.panel{background:#17243a;margin-top:20px;padding:18px;border-radius:13px}
-input,select{width:100%;padding:13px;margin:8px 0;background:#0b1120;border:1px solid #52627b;color:white;border-radius:8px}
-.action{width:100%;background:#16a36c;color:white;border:0;padding:14px;border-radius:8px;font-size:16px;font-weight:bold;margin-top:10px}
-.result{background:#0b1120;padding:15px;border-radius:8px;margin-top:12px;color:#dce9f5;line-height:1.6}
-footer{text-align:center;color:#8291a8;padding:25px;font-size:12px}
+body{margin:0;background:#0b1220;color:white;font-family:Arial,sans-serif}
+header{background:#111e32;padding:22px;text-align:center;border-bottom:2px solid #19c37d}
+header h1{color:#19c37d;margin:0}
+header p{color:#b8c4d6}
+main{padding:16px;max-width:800px;margin:auto}
+.card{background:#17243a;padding:17px;margin:14px 0;border-radius:14px}
+h2{color:#19c37d;font-size:19px}
+button{background:#19c37d;color:#07130d;border:0;padding:12px 16px;border-radius:8px;font-weight:bold;margin:5px;cursor:pointer}
+button.secondary{background:#263b58;color:white}
+.status{color:#19c37d}
+.match{background:#22334d;padding:13px;border-radius:10px;margin:10px 0}
+.score{font-size:23px;font-weight:bold;color:#19c37d;margin:8px}
+small{color:#b8c4d6}
+footer{text-align:center;color:#8999ae;padding:25px}
 </style>
 </head>
 <body>
 <header>
 <h1>ADAMOU AI</h1>
-<p>Intelligence artificielle • Analyse • Statistiques</p>
+<p>Votre assistant intelligent d'analyse sportive</p>
+<div class="status" id="status">Connexion au serveur...</div>
 </header>
 
 <main>
-<div class="status">● APPLICATION EN LIGNE</div>
-
-<h2>Tableau de bord</h2>
-<div class="grid">
-<div class="card">
-<span>⚽</span>
-<button onclick="ouvrir('football')">FOOTBALL</button>
-</div>
-<div class="card">
-<span>✈️</span>
-<button onclick="ouvrir('clash')">CLASH AIR</button>
-</div>
-<div class="card">
-<span>🎮</span>
-<button onclick="ouvrir('jeux')">AUTRES JEUX</button>
-</div>
-<div class="card">
-<span>📊</span>
-<button onclick="ouvrir('historique')">STATISTIQUES</button>
-</div>
-</div>
-
-<section class="panel">
-<h2 id="titre">Bienvenue sur ADAMOU AI</h2>
-<p id="description">Choisis un module pour commencer tes analyses.</p>
-
-<div id="zone">
-<p>Notre objectif : analyser les données disponibles pour produire des estimations et des prévisions transparentes.</p>
-</div>
+<section class="card">
+<h2>⚽ FOOTBALL EN DIRECT</h2>
+<p>Suivez les matchs et les scores en temps réel.</p>
+<button onclick="loadMatches()">Actualiser les matchs</button>
+<div id="matches">Chargement des matchs...</div>
 </section>
 
-<section class="panel">
-<h2>Assistant ADAMOU AI</h2>
-<input id="question" placeholder="Écris ta question ici...">
-<button class="action" onclick="assistant()">Envoyer</button>
-<div id="reponse" class="result">Je suis prêt à t'accompagner dans tes analyses.</div>
+<section class="card">
+<h2>📊 ANALYSE SPORTIVE</h2>
+<p>Consultez les matchs disponibles et leurs statistiques.</p>
+<button onclick="loadMatches()">Analyser les matchs disponibles</button>
+<div id="analysis">En attente des données...</div>
+</section>
+
+<section class="card">
+<h2>🚀 CLASH AIR</h2>
+<p>Outils d'analyse et historique des multiplicateurs.</p>
+<p><small>Module en préparation : aucune prédiction garantie.</small></p>
+</section>
+
+<section class="card">
+<h2>🎮 AUTRES JEUX</h2>
+<p>Casino et autres jeux : modules en préparation.</p>
 </section>
 </main>
 
-<footer>ADAMOU AI © 2026 — Version 1.0</footer>
+<footer>ADAMOU AI © 2026</footer>
 
 <script>
-function ouvrir(type){
-let titre=document.getElementById("titre");
-let description=document.getElementById("description");
-let zone=document.getElementById("zone");
-
-if(type==="football"){
-titre.textContent="Analyse Football";
-description.textContent="Prépare une analyse de match.";
-zone.innerHTML='<input id="equipe1" placeholder="Première équipe"><input id="equipe2" placeholder="Deuxième équipe"><button class="action" onclick="analyser()">LANCER L’ANALYSE</button><div id="analyse" class="result">En attente des informations du match.</div>';
+async function loadMatches(){
+const box=document.getElementById("matches");
+const analysis=document.getElementById("analysis");
+box.innerHTML="Chargement...";
+analysis.innerHTML="Récupération des données...";
+try{
+const response=await fetch("/api/football/livescores");
+const data=await response.json();
+if(!response.ok) throw new Error(data.error || "Erreur API");
+const matches=data.response || [];
+if(matches.length===0){
+box.innerHTML="Aucun match en direct actuellement.";
+analysis.innerHTML="Aucune donnée disponible pour une analyse.";
+return;
 }
-else if(type==="clash"){
-titre.textContent="Clash Air";
-description.textContent="Espace d'analyse du jeu.";
-zone.innerHTML='<p>Les données de jeu doivent être disponibles pour permettre une analyse fiable. Aucune prédiction garantie.</p>';
+box.innerHTML="";
+matches.forEach(match=>{
+const home=match.teams.home.name;
+const away=match.teams.away.name;
+const hg=match.goals.home ?? 0;
+const ag=match.goals.away ?? 0;
+const minute=match.fixture.status.elapsed ?? "";
+const div=document.createElement("div");
+div.className="match";
+div.innerHTML=`
+<strong>${home}</strong> - <strong>${away}</strong>
+<div class="score">${hg} - ${ag}</div>
+<small>${match.league.name} | ${minute}' | ${match.fixture.status.long}</small>`;
+box.appendChild(div);
+});
+analysis.innerHTML=matches.length+" match(s) reçu(s). Les statistiques détaillées seront ajoutées dans une prochaine version.";
+}catch(error){
+box.innerHTML="Impossible de charger les matchs : "+error.message;
+analysis.innerHTML="Vérifiez la connexion au serveur.";
 }
-else if(type==="jeux"){
-titre.textContent="Autres jeux";
-description.textContent="Espace réservé aux futurs modules.";
-zone.innerHTML='<p>De nouveaux jeux pourront être ajoutés lorsque leurs données seront accessibles.</p>';
 }
-else{
-titre.textContent="Statistiques";
-description.textContent="Suivi des analyses.";
-zone.innerHTML='<p>Les statistiques apparaîtront ici lorsque les analyses seront enregistrées.</p>';
-}
-}
-
-function analyser(){
-let a=document.getElementById("equipe1").value.trim();
-let b=document.getElementById("equipe2").value.trim();
-let r=document.getElementById("analyse");
-if(!a||!b){r.textContent="Entre les noms des deux équipes.";return;}
-r.textContent="Match : "+a+" contre "+b+". Analyse en attente de données sportives réelles. Aucun pronostic fiable ne peut être calculé sans statistiques actualisées.";
-}
-
-function assistant(){
-let q=document.getElementById("question").value.trim();
-document.getElementById("reponse").textContent=q?"Ta demande est reçue. La connexion à un moteur d'intelligence artificielle sera ajoutée dans une prochaine étape.":"Écris d'abord une question.";
-}
+document.getElementById("status").textContent="Serveur connecté";
+loadMatches();
 </script>
 </body>
 </html>
