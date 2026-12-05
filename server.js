@@ -67,10 +67,10 @@ app.get("/api/football/fixtures", async (req, res) => {
   }
 });
 
-// Récupération des dix derniers matchs terminés
+
 async function getRecentMatches(teamId) {
   const data = await footballAPI(
-    "/fixtures?team=" + teamId + "&season=2024"
+    "/fixtures?team=" + teamId + "&last=10"
   );
 
   return data.response
@@ -84,6 +84,7 @@ async function getRecentMatches(teamId) {
     )
     .slice(0, 10);
 }
+
 
 function statistics(fixtures, teamId) {
   let played = 0;
