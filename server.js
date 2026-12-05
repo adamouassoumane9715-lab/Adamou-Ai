@@ -298,6 +298,7 @@ app.get("/api/crash/live", async (req, res) => {
 });
 
 
+
 app.get("/api/crash/history", async (req, res) => {
   try {
     const key = process.env.CRASH_API_KEY;
@@ -312,7 +313,7 @@ app.get("/api/crash/history", async (req, res) => {
 
     const limit = Math.min(
       Math.max(Number(req.query.limit) || 50, 1),
-      100
+      50
     );
 
     const url = new URL(
@@ -321,6 +322,11 @@ app.get("/api/crash/history", async (req, res) => {
 
     url.searchParams.set("game", game);
     url.searchParams.set("limit", String(limit));
+
+    // Transmission du curseur pour récupérer la page suivante
+    if (req.query.cursor) {
+      url.searchParams.set("cursor", req.query.cursor);
+    }
 
     const response = await fetch(url, {
       headers: {
@@ -338,6 +344,7 @@ app.get("/api/crash/history", async (req, res) => {
     });
   }
 });
+
 
 // ===== ANALYSE STATISTIQUE DES 50 DERNIERS TOURS =====
 
