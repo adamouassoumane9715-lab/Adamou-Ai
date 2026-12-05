@@ -297,7 +297,8 @@ app.get("/api/football/analyze/:fixtureId", async (req, res) => {
       },
       estimatedProbabilities: probabilities,
       method: "Modèle statistique simplifié basé sur la loi de Poisson",
-      note: "Analyse basée sur les 10 derniers matchs disponibles de chaque équipe. Estimations statistiques non garanties."
+            note: "Analyse basée sur les 10 derniers matchs disponibles de chaque équipe. Estimations statistiques non garanties."
+    });
 
   } catch (error) {
     res.status(502).json({
