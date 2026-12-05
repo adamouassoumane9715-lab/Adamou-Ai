@@ -844,3 +844,10 @@ loadCrashDashboard();
 
 </body>
 </html>
+/* ACTUALISATION AUTOMATIQUE TOUTES LES 30 SECONDES */
+
+setInterval(() => {
+  if (!document.hidden) {
+    loadCrashDashboard();
+  }
+}, 30000);
