@@ -104,68 +104,6 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#d8e5f5}
 Dernier multiplicateur : en attente
 </div>
 <h3>📊 Statistiques historiques</h3>
-  
-/* SIGNAL INTELLIGENT ADAMOU AI */
-
-addSpace();
-
-addTitle("🚦 SIGNAL INTELLIGENT ADAMOU AI");
-
-let signal="ATTENDRE";
-let signalColor="#ff8585";
-let signalExplanation="Les données ne permettent pas de dégager une situation statistique suffisamment stable.";
-
-const variationValue=Number(variation.recentVsGeneralPercent);
-const anomalyCount=Number(anomaly.detected || 0);
-const roundsCount=Number(data.roundsAnalyzed || 0);
-
-if(
-roundsCount>=50 &&
-Number.isFinite(variationValue) &&
-Math.abs(variationValue)<=10 &&
-anomalyCount<=3
-){
-signal="ANALYSE STABLE";
-signalColor="#19c37d";
-signalExplanation="Les statistiques récentes sont relativement proches de l'ensemble historique. Cela ne prédit pas le prochain résultat.";
-}
-else if(
-roundsCount>=50 &&
-Number.isFinite(variationValue) &&
-Math.abs(variationValue)<=25 &&
-anomalyCount<=7
-){
-signal="PRUDENCE";
-signalColor="#ffbd59";
-signalExplanation="Des variations ou anomalies sont présentes. Aucune conclusion fiable sur le prochain tour.";
-}
-
-const signalBox=document.createElement("div");
-signalBox.style.background="#101c2e";
-signalBox.style.border="2px solid "+signalColor;
-signalBox.style.borderRadius="12px";
-signalBox.style.padding="16px";
-signalBox.style.margin="10px 0";
-
-const signalTitle=document.createElement("h2");
-signalTitle.textContent=signal;
-signalTitle.style.color=signalColor;
-signalTitle.style.textAlign="center";
-
-const signalText=document.createElement("p");
-signalText.className="note";
-signalText.textContent=signalExplanation;
-
-signalBox.append(signalTitle,signalText);
-box.appendChild(signalBox);
-
-/* RECOMMANDATION */
-
-const recommendation=document.createElement("h3");
-recommendation.textContent="🛑 ATTENDRE — AUCUNE PRÉDICTION FIABLE";
-recommendation.style.color="#ffbd59";
-box.appendChild(recommendation);
-
 
 /* VERIFICATION DU SERVEUR */
 
