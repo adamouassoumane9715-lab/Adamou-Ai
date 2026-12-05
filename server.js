@@ -370,48 +370,29 @@ app.get("/api/crash/forecast", async (req, res) => {
       });
     }
 
-    // Récupération de 200 tours par pages de 50
-    let allRounds = [];
-    let cursor = null;
-    let pageCount = 0;
+    // L'abonnement actuel autorise 50 résultats
+    const url = new URL(
+      "https://api.gamedata365.com/v1/crash/history"
+    );
 
-    while (allRounds.length < 200 && pageCount < 4) {
-      const url = new URL(
-        "https://api.gamedata365.com/v1/crash/history"
-      );
+    url.searchParams.set("game", game);
+    url.searchParams.set("limit", "50");
 
-      url.searchParams.set("game", game);
-      url.searchParams.set("limit", "50");
+    const response = await fetch(url, {
+      headers: { "X-API-Key": key }
+    });
 
-      if (cursor) {
-        url.searchParams.set("cursor", cursor);
-      }
+    const data = await response.json();
 
-      const response = await fetch(url, {
-        headers: { "X-API-Key": key }
-      });
-
-      const data = await response.json();
-
-      if (!response.ok || data.status === "error") {
-        return res.status(response.status).json(data);
-      }
-
-      const rounds = Array.isArray(data.rounds)
-        ? data.rounds
-        : [];
-
-      allRounds.push(...rounds);
-
-      cursor = data.next_cursor || null;
-      pageCount++;
-
-      if (!cursor || rounds.length === 0) {
-        break;
-      }
+    if (!response.ok || data.status === "error") {
+      return res.status(response.status).json(data);
     }
 
-    const values = allRounds
+    const rounds = Array.isArray(data.rounds)
+      ? data.rounds
+      : [];
+
+    const values = rounds
       .map(round => Number(
         round.multiplier ??
         round.multiplicateur ??
@@ -421,13 +402,13 @@ app.get("/api/crash/forecast", async (req, res) => {
       .filter(value =>
         Number.isFinite(value) && value >= 1
       )
-      .slice(0, 200);
+      .slice(0, 50);
 
-    if (values.length < 20) {
+    if (values.length < 10) {
       return res.status(422).json({
         error: "Pas assez de résultats valides",
         received: values.length,
-        required: 20
+        required: 10
       });
     }
 
@@ -449,43 +430,57 @@ app.get("/api/crash/forecast", async (req, res) => {
         list.reduce((sum, value) => sum + value, 0) /
         list.length;
 
+      const median = percentile(list, 0.50);
+      const q1 = percentile(list, 0.25);
+      const q3 = percentile(list, 0.75);
+
       return {
         count: list.length,
         average: Number(average.toFixed(2)),
-        median: Number(percentile(list, 0.50).toFixed(2)),
-        q1: Number(percentile(list, 0.25).toFixed(2)),
-        q3: Number(percentile(list, 0.75).toFixed(2)),
+        median: Number(median.toFixed(2)),
+        q1: Number(q1.toFixed(2)),
+        q3: Number(q3.toFixed(2)),
         below2: list.filter(v => v < 2).length,
         between2and5: list.filter(v => v >= 2 && v < 5).length,
         above5: list.filter(v => v >= 5).length
       };
     }
 
-    const last200 = values.slice(0, 200);
     const last50 = values.slice(0, 50);
     const last20 = values.slice(0, 20);
+    const last10 = values.slice(0, 10);
 
-    const analysis200 = analyzeWindow(last200);
     const analysis50 = analyzeWindow(last50);
     const analysis20 = analyzeWindow(last20);
+    const analysis10 = analyzeWindow(last10);
 
-    let currentLowSequence = 0;
-    let currentHighSequence = 0;
+    // Détection des séries récentes
+    let consecutiveBelow2 = 0;
+    let consecutiveAbove5 = 0;
 
-    for (const value of last20) {
-      if (value < 2) currentLowSequence++;
+    for (const value of last50) {
+      if (value < 2) consecutiveBelow2++;
       else break;
     }
 
-    for (const value of last20) {
-      if (value >= 5) currentHighSequence++;
+    for (const value of last50) {
+      if (value >= 5) consecutiveAbove5++;
       else break;
     }
 
-    const variation = analysis200.average > 0
+    // Détection des valeurs exceptionnellement élevées
+    const iqr = analysis50.q3 - analysis50.q1;
+    const anomalyLimit = analysis50.q3 + 1.5 * iqr;
+
+    const anomalies = last50.filter(
+      value => value > anomalyLimit
+    );
+
+    // Comparaison des 20 derniers avec les 50
+    const variation = analysis50.average > 0
       ? Number((
-          (analysis20.average - analysis200.average) /
-          analysis200.average * 100
+          (analysis20.average - analysis50.average) /
+          analysis50.average * 100
         ).toFixed(2))
       : 0;
 
@@ -497,45 +492,51 @@ app.get("/api/crash/forecast", async (req, res) => {
       variationLabel = "Variation modérée";
     }
 
+    // Estimation fondée sur la distribution historique
     const estimate = {
-      lower: analysis200.q1,
-      central: analysis200.median,
-      upper: analysis200.q3,
+      lower: analysis50.q1,
+      central: analysis50.median,
+      upper: analysis50.q3,
       explanation:
-        "Fourchette historique uniquement. Elle ne prédit pas le prochain tour."
+        "Référence statistique issue des 50 derniers tours, et non prédiction du prochain résultat."
     };
 
     res.json({
       app: "ADAMOU AI",
       game,
-      roundsAnalyzed: last200.length,
-      pagesRetrieved: pageCount,
+      roundsAnalyzed: values.length,
+      pagesRetrieved: 1,
 
       statistics: {
-        average: analysis200.average,
-        median: analysis200.median,
-        lowerQuartile: analysis200.q1,
-        upperQuartile: analysis200.q3,
-        recent10Average: Number(
-          (
-            last20.slice(0, 10).reduce((sum, v) => sum + v, 0) /
-            Math.min(10, last20.length)
-          ).toFixed(2)
+        average: analysis50.average,
+        median: analysis50.median,
+        lowerQuartile: analysis50.q1,
+        upperQuartile: analysis50.q3,
+        recent10Average: analysis10.average,
+        below2: analysis50.below2,
+        between2and5: analysis50.between2and5,
+        above5: analysis50.above5,
+        below2Percent: Number(
+          (analysis50.below2 / values.length * 100).toFixed(1)
         ),
-        below2: analysis200.below2,
-        between2and5: analysis200.between2and5,
-        above5: analysis200.above5
+        between2and5Percent: Number(
+          (analysis50.between2and5 / values.length * 100).toFixed(1)
+        ),
+        above5Percent: Number(
+          (analysis50.above5 / values.length * 100).toFixed(1)
+        )
       },
 
       multiPeriodAnalysis: {
-        last200: analysis200,
+        last200: analysis50,
         last50: analysis50,
-        last20: analysis20
+        last20: analysis20,
+        last10: analysis10
       },
 
       sequenceAnalysis: {
-        consecutiveResultsBelow2: currentLowSequence,
-        consecutiveResultsAbove5: currentHighSequence
+        consecutiveResultsBelow2: consecutiveBelow2,
+        consecutiveResultsAbove5: consecutiveAbove5
       },
 
       variationAnalysis: {
@@ -543,24 +544,30 @@ app.get("/api/crash/forecast", async (req, res) => {
         description: variationLabel
       },
 
-      indicativeReference: {
-        lower: estimate.lower,
-        upper: estimate.upper,
-        centralValue: estimate.central
+      anomalyAnalysis: {
+        detected: anomalies.length,
+        threshold: Number(anomalyLimit.toFixed(2)),
+        values: anomalies
       },
 
       nextRoundEstimate: {
         historicalRange: estimate,
         reliability: "Non validée",
         warning:
-          "Les résultats passés ne permettent pas de prédire fiablement le prochain multiplicateur."
+          "Cette estimation décrit les résultats historiques. Elle ne prédit pas le prochain multiplicateur."
+      },
+
+      indicativeReference: {
+        lower: estimate.lower,
+        centralValue: estimate.central,
+        upper: estimate.upper
       },
 
       recommendation:
         "ATTENDRE — AUCUNE PRÉDICTION FIABLE",
 
       warning:
-        "Analyse historique uniquement. Aucun résultat futur n'est garanti."
+        "Les résultats passés ne garantissent aucun résultat futur."
     });
 
   } catch (error) {
@@ -569,6 +576,7 @@ app.get("/api/crash/forecast", async (req, res) => {
     });
   }
 });
+
 
 /* ===== FIN MOTEUR D'ANALYSE AVANCE ===== */
 
