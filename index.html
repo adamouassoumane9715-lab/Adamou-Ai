@@ -710,14 +710,16 @@ box.appendChild(entry);
 });
 
 }
-/* ANALYSE STATISTIQUE ADAMOU AI */
+/* ANALYSE STATISTIQUE ADAMOU IA  */
+  
+/* ANALYSE STATISTIQUE AVANCEE ADAMOU AI */
 
 async function loadCrashForecast(){
 
 const game=document.getElementById("crashGameSelect").value;
 const box=document.getElementById("crashForecast");
 
-box.textContent="Analyse des 50 derniers tours en cours...";
+box.textContent="Analyse avancée des 50 derniers tours...";
 
 try{
 
@@ -731,12 +733,36 @@ if(!response.ok){
 throw new Error(data.error || "Analyse indisponible");
 }
 
-const s=data.statistics;saveForecastHistory(game,data);
+if(!data.statistics || !data.indicativeReference){
+throw new Error("Les données statistiques sont incomplètes.");
+}
+
+const s=data.statistics;
 const r=data.indicativeReference;
+const periods=data.multiPeriodAnalysis || {};
+const last50=periods.last50 || s;
+const last20=periods.last20 || {};
+const last10=periods.last10 || {};
+const sequence=data.sequenceAnalysis || {};
+const variation=data.variationAnalysis || {};
+const anomaly=data.anomalyAnalysis || {};
+const estimate=data.nextRoundEstimate || {};
 
 box.innerHTML="";
 
-function addForecastLine(label,value){
+function addTitle(text){
+const title=document.createElement("h3");
+title.textContent=text;
+box.appendChild(title);
+}
+
+function addSubtitle(text){
+const title=document.createElement("h4");
+title.textContent=text;
+box.appendChild(title);
+}
+
+function addLine(label,value){
 
 const line=document.createElement("div");
 const strong=document.createElement("strong");
@@ -751,41 +777,147 @@ document.createTextNode(String(value))
 box.appendChild(line);
 }
 
-const title=document.createElement("h3");
-title.textContent="📊 Résultats de l'analyse";
-box.appendChild(title);
+function addSpace(){
+const space=document.createElement("div");
+space.style.height="12px";
+box.appendChild(space);
+}
 
-addForecastLine("Jeu analysé",data.game);
-addForecastLine("Tours analysés",data.roundsAnalyzed);
-addForecastLine("Moyenne générale",s.average+"x");
-addForecastLine("Médiane",s.median+"x");
-addForecastLine("Moyenne des 10 derniers",s.recent10Average+"x");
+/* IDENTIFICATION */
 
-const subtitle=document.createElement("h4");
-subtitle.textContent="Fourchette historique";
-box.appendChild(subtitle);
+addTitle("🧠 ANALYSE ADAMOU AI");
 
-addForecastLine("Quartile inférieur",r.lower+"x");
-addForecastLine("Quartile supérieur",r.upper+"x");
-addForecastLine("Valeur centrale",r.centralValue+"x");
+addLine("Jeu analysé",data.game);
+addLine("Tours analysés",data.roundsAnalyzed);
+addLine("Pages récupérées",data.pagesRetrieved);
 
-const counts=document.createElement("h4");
-counts.textContent="Répartition des résultats";
-box.appendChild(counts);
+/* ANALYSE GENERALE */
 
-addForecastLine("Inférieurs à 2x",s.below2);
-addForecastLine("Entre 2x et 5x",s.between2and5);
-addForecastLine("Supérieurs ou égaux à 5x",s.above5);
+addSubtitle("📊 Statistiques des 50 derniers tours");
+
+addLine("Moyenne",s.average+"x");
+addLine("Médiane",s.median+"x");
+addLine("Quartile inférieur",s.lowerQuartile+"x");
+addLine("Quartile supérieur",s.upperQuartile+"x");
+addLine("Moyenne des 10 derniers",s.recent10Average+"x");
+
+/* REPARTITION */
+
+addSubtitle("📈 Répartition des multiplicateurs");
+
+addLine("Moins de 2x",s.below2+" ("+s.below2Percent+" %)");
+addLine("De 2x à moins de 5x",s.between2and5+" ("+s.between2and5Percent+" %)");
+addLine("5x et plus",s.above5+" ("+s.above5Percent+" %)");
+
+/* COMPARAISON DES PERIODES */
+
+addSubtitle("🔎 Analyse des différentes périodes");
+
+if(last50.count!==undefined){
+addLine("Derniers 50 tours",
+"moyenne "+last50.average+"x — médiane "+last50.median+"x");
+}
+
+if(last20.count!==undefined){
+addLine("Derniers 20 tours",
+"moyenne "+last20.average+"x — médiane "+last20.median+"x");
+}
+
+if(last10.count!==undefined){
+addLine("Derniers 10 tours",
+"moyenne "+last10.average+"x — médiane "+last10.median+"x");
+}
+
+/* SEQUENCES */
+
+addSubtitle("🔗 Analyse des séquences");
+
+addLine("Résultats consécutifs sous 2x",
+sequence.consecutiveResultsBelow2 ?? "Non disponible");
+
+addLine("Résultats consécutifs au-dessus de 5x",
+sequence.consecutiveResultsAbove5 ?? "Non disponible");
+
+/* VARIATIONS */
+
+addSubtitle("📉 Analyse des variations");
+
+if(variation.recentVsGeneralPercent!==undefined){
+addLine("Variation récente",
+variation.recentVsGeneralPercent+" %");
+}
+
+addLine("État de variation",
+variation.description || "Non disponible");
+
+/* ANOMALIES */
+
+addSubtitle("⚠️ Détection des anomalies");
+
+addLine("Nombre d'anomalies détectées",
+anomaly.detected ?? 0);
+
+if(anomaly.threshold!==undefined){
+addLine("Seuil statistique",anomaly.threshold+"x");
+}
+
+if(Array.isArray(anomaly.values) && anomaly.values.length){
+
+addLine("Valeurs inhabituelles",
+anomaly.values.map(v=>v+"x").join(" | "));
+
+}else{
+
+addLine("Valeurs inhabituelles","Aucune valeur détectée");
+
+}
+
+/* REFERENCE HISTORIQUE */
+
+addSubtitle("📌 Référence statistique historique");
+
+addLine("Borne basse",r.lower+"x");
+addLine("Valeur centrale",r.centralValue+"x");
+addLine("Borne haute",r.upper+"x");
+
+if(estimate.reliability){
+addLine("Fiabilité prédictive",estimate.reliability);
+}
+
+/* RECOMMANDATION */
+
+addSpace();
 
 const recommendation=document.createElement("h3");
-recommendation.textContent="🛑 "+data.recommendation;
+recommendation.textContent="🛑 "+(data.recommendation || "ATTENDRE");
 recommendation.style.color="#ffbd59";
 box.appendChild(recommendation);
 
+/* AVERTISSEMENT */
+
 const warning=document.createElement("p");
 warning.className="note";
-warning.textContent=data.warning;
+warning.textContent=
+estimate.warning ||
+data.warning ||
+"Les résultats passés ne garantissent aucun résultat futur.";
+
 box.appendChild(warning);
+
+const explanation=document.createElement("p");
+explanation.className="note";
+explanation.textContent=
+"Cette fourchette est calculée à partir des résultats historiques. Elle ne constitue pas une prédiction du prochain multiplicateur.";
+
+box.appendChild(explanation);
+
+/* SAUVEGARDE DE L'ANALYSE */
+
+try{
+saveForecastHistory(game,data);
+}catch(error){
+console.error("Erreur de sauvegarde de l'historique :",error);
+}
 
 }catch(error){
 
@@ -795,6 +927,7 @@ box.className="result error";
 }
 
 }
+
   /* COMPARAISON INTELLIGENTE DES TROIS JEUX */
 
 async function loadCrashComparison(){
