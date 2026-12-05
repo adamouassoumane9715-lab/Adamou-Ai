@@ -282,15 +282,6 @@ result.className="result error";
 button.disabled=false;
 button.textContent="Analyser à nouveau";
 }
-}
-
-function clearMultipliers(){
-
-if(!confirm("Effacer tout l'historique Clash Air ?"))return;
-
-localStorage.removeItem(STORAGE_KEY);
-displayMultipliers();
-}
 
 /* OUTILS CRASH INTELLIGENCE */
 
