@@ -67,10 +67,19 @@ app.get("/api/football/fixtures", async (req, res) => {
   }
 });
 
-
 async function getRecentMatches(teamId) {
+  const endDate = new Date();
+  const startDate = new Date();
+
+  startDate.setDate(startDate.getDate() - 365);
+
+  const formatDate = date =>
+    date.toISOString().slice(0, 10);
+
   const data = await footballAPI(
-    "/fixtures?team=" + teamId + "&last=10"
+    "/fixtures?team=" + teamId +
+    "&from=" + formatDate(startDate) +
+    "&to=" + formatDate(endDate)
   );
 
   return data.response
