@@ -76,11 +76,16 @@ async function getRecentMatches(teamId) {
   const formatDate = date =>
     date.toISOString().slice(0, 10);
 
-  const data = await footballAPI(
-    "/fixtures?team=" + teamId +
-    "&from=" + formatDate(startDate) +
-    "&to=" + formatDate(endDate)
-  );
+ const currentYear = new Date().getFullYear();
+const currentMonth = new Date().getMonth() + 1;
+const season = currentMonth >= 7
+  ? currentYear
+  : currentYear - 1;
+
+const data = await footballAPI(
+  "/fixtures?team=" + teamId +
+  "&season=" + season
+); 
 
   return data.response
     .filter(item =>
