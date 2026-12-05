@@ -138,7 +138,7 @@ function poisson(lambda, goals) {
   return result;
 }
 
-// Calcul des probabilités victoire, nul et défaite
+// Calcul avancé des probabilités football
 function calculateProbabilities(home, away) {
   const lambdaHome = Math.max(
     0.1,
@@ -153,31 +153,78 @@ function calculateProbabilities(home, away) {
   let homeWin = 0;
   let draw = 0;
   let awayWin = 0;
+  let over15 = 0;
+  let over25 = 0;
+  let bothTeamsScore = 0;
+  let total = 0;
+  let bestScore = { home: 0, away: 0, probability: 0 };
 
-  for (let h = 0; h <= 8; h++) {
-    for (let a = 0; a <= 8; a++) {
+  for (let h = 0; h <= 10; h++) {
+    for (let a = 0; a <= 10; a++) {
       const probability =
         poisson(lambdaHome, h) *
         poisson(lambdaAway, a);
 
+      total += probability;
+
       if (h > a) homeWin += probability;
       else if (h === a) draw += probability;
       else awayWin += probability;
+
+      if (h + a >= 2) over15 += probability;
+      if (h + a >= 3) over25 += probability;
+
+      if (h > 0 && a > 0) {
+        bothTeamsScore += probability;
+      }
+
+      if (probability > bestScore.probability) {
+        bestScore = {
+          home: h,
+          away: a,
+          probability
+        };
+      }
     }
   }
 
-  const total = homeWin + draw + awayWin;
+  function percentage(value) {
+    return Math.round(value / total * 100);
+  }
 
   return {
-    home: Math.round(homeWin / total * 100),
-    draw: Math.round(draw / total * 100),
-    away: Math.round(awayWin / total * 100),
+    home: percentage(homeWin),
+    draw: percentage(draw),
+    away: percentage(awayWin),
+
+    overUnder15: {
+      over: percentage(over15),
+      under: percentage(total - over15)
+    },
+
+    overUnder25: {
+      over: percentage(over25),
+      under: percentage(total - over25)
+    },
+
+    bothTeamsScore: {
+      yes: percentage(bothTeamsScore),
+      no: percentage(total - bothTeamsScore)
+    },
+
+    mostLikelyScore: {
+      home: bestScore.home,
+      away: bestScore.away,
+      probability: percentage(bestScore.probability)
+    },
+
     expectedGoals: {
       home: Number(lambdaHome.toFixed(2)),
       away: Number(lambdaAway.toFixed(2))
     }
   };
 }
+
 
 app.get("/api/football/team/:id/recent", async (req, res) => {
   try {
