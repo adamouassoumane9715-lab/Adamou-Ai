@@ -746,7 +746,26 @@ anomaly.values.map(v=>v+"x").join(" | "));
 addLine("Valeurs inhabituelles","Aucune valeur détectée");
 
 }
+/* ESTIMATION INDICATIVE DES 10 DERNIERS TOURS */
 
+const recent=estimate.indicativeRange || {};
+
+addSubtitle("🎯 Estimation indicative ADAMOU AI");
+
+addLine("Fourchette basse", 
+  recent.lower !== undefined ? recent.lower+"x" : "Non disponible");
+
+addLine("Valeur centrale",
+  recent.central !== undefined ? recent.central+"x" : "Non disponible");
+
+addLine("Fourchette haute",
+  recent.upper !== undefined ? recent.upper+"x" : "Non disponible");
+
+addLine("Tendance récente",
+  estimate.recentTrend || "Non disponible");
+
+addLine("Niveau de confiance",
+  estimate.confidence || "Faible");
 /* REFERENCE HISTORIQUE */
 
 addSubtitle("📌 Référence statistique historique");
