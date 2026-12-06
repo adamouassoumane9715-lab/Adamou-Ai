@@ -507,6 +507,10 @@ app.get("/api/crash/forecast", async (req, res) => {
     const last20 = values.slice(0, 20);
     const last10 = values.slice(0, 10);
 
+const analysis50 = analyzeWindow(last50);
+const analysis20 = analyzeWindow(last20);
+const analysis10 = analyzeWindow(last10);
+
 // Estimation indicative basée sur les 10 derniers tours
 const recentEstimate = {
   lower: analysis10.q1,
@@ -527,9 +531,6 @@ if (trendDifference >= 20) {
   recentTrend = "Baisse de la médiane récente";
 }
 
-    const analysis50 = analyzeWindow(last50);
-    const analysis20 = analyzeWindow(last20);
-    const analysis10 = analyzeWindow(last10);
 
     // Détection des séries récentes
     let consecutiveBelow2 = 0;
