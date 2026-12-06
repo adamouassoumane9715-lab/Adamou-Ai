@@ -507,6 +507,26 @@ app.get("/api/crash/forecast", async (req, res) => {
     const last20 = values.slice(0, 20);
     const last10 = values.slice(0, 10);
 
+// Estimation indicative basée sur les 10 derniers tours
+const recentEstimate = {
+  lower: analysis10.q1,
+  central: analysis10.median,
+  upper: analysis10.q3
+};
+
+const trendDifference = analysis50.median > 0
+  ? ((analysis10.median - analysis50.median) /
+      analysis50.median) * 100
+  : 0;
+
+let recentTrend = "Stable par rapport aux 50 derniers tours";
+
+if (trendDifference >= 20) {
+  recentTrend = "Hausse de la médiane récente";
+} else if (trendDifference <= -20) {
+  recentTrend = "Baisse de la médiane récente";
+}
+
     const analysis50 = analyzeWindow(last50);
     const analysis20 = analyzeWindow(last20);
     const analysis10 = analyzeWindow(last10);
@@ -609,6 +629,9 @@ app.get("/api/crash/forecast", async (req, res) => {
 
       nextRoundEstimate: {
         historicalRange: estimate,
+        indicativeRange: recentEstimate,
+recentTrend: recentTrend,
+confidence: "Faible — tendance historique non prédictive",
         reliability: "Non validée",
         warning:
           "Cette estimation décrit les résultats historiques. Elle ne prédit pas le prochain multiplicateur."
